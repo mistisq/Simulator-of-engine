@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101213">
+  <title>Engine Simulator</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/renderer.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <main class="dashboard">
+    <header class="page-header">
+      <h1>Engine simulator</h1>
+      <button class="button sound-button" id="sound" type="button" aria-pressed="false">
+        <span class="sound-icon" aria-hidden="true"></span><span id="sound-label">Sound off</span>
+      </button>
+    </header>
+
+    <div class="dashboard-grid">
+      <section class="panel engine-panel" aria-labelledby="engine-heading">
+        <header class="panel-header">
+          <h2 id="engine-heading">Engine cutaway</h2>
+          <div class="status" id="status" role="status" data-state="off">Ignition off</div>
+        </header>
+        <div class="stage">
+          <canvas id="engine-view" role="img" aria-label="Four-stroke engine cutaway showing pistons, connecting rods and crankshaft">
+            Engine animation requires HTML Canvas.
+          </canvas>
+        </div>
+        <ul class="legend" aria-label="Stroke colors">
+          <li><span class="dot intake"></span>Intake</li>
+          <li><span class="dot compression"></span>Compression</li>
+          <li><span class="dot power"></span>Power</li>
+          <li><span class="dot exhaust"></span>Exhaust</li>
+        </ul>
+        <p class="firing">Firing order <span id="firing-order">1 → 3 → 4 → 2</span></p>
+      </section>
+
+      <div class="sidebar">
+        <section class="panel telemetry" aria-labelledby="telemetry-heading">
+          <header class="panel-header">
+            <h2 id="telemetry-heading">Telemetry</h2>
+          </header>
+          <div class="tachometer">
+            <svg viewBox="0 0 260 150" aria-hidden="true">
+              <path class="gauge-track" d="M 36 124 A 94 94 0 1 1 224 124" pathLength="100"/>
+              <path class="gauge-redline" d="M 36 124 A 94 94 0 1 1 224 124" pathLength="100"/>
+              <path class="gauge-progress" id="gauge-progress" d="M 36 124 A 94 94 0 1 1 224 124" pathLength="100"/>
+              <path class="gauge-ticks" d="M 36 124 A 94 94 0 1 1 224 124" pathLength="100"/>
+            </svg>
+            <div class="tach-value"><strong id="rpm">0</strong><span>RPM</span></div>
+            <div class="tach-scale" aria-hidden="true"><span>0</span><span>8,000</span></div>
+          </div>
+          <dl class="metrics">
+            <div><dt>Torque</dt><dd><span id="torque">0</span> <small>N·m</small></dd></div>
+            <div><dt>Power</dt><dd><span id="power">0</span> <small>hp</small></dd></div>
+          </dl>
+        </section>
+
+        <section class="panel controls" aria-labelledby="controls-heading">
+          <header class="panel-header"><h2 id="controls-heading">Controls</h2></header>
+          <div class="control-body">
+            <label class="control-label" for="engine">Configuration</label>
+            <select id="engine">
+              <option value="inline4">Inline-4</option>
+              <option value="inline6">Inline-6</option>
+              <option value="v8">V8</option>
+            </select>
+            <div class="slider">
+              <label for="throttle">Throttle</label>
+              <output id="throttle-value" for="throttle" aria-hidden="true">0%</output>
+              <input id="throttle" type="range" min="0" max="100" value="0">
+            </div>
+            <div class="slider">
+              <label for="load">Brake load</label>
+              <output id="load-value" for="load" aria-hidden="true">0%</output>
+              <input id="load" type="range" min="0" max="100" value="0">
+            </div>
+            <button class="button ignition-button" id="ignition" type="button" aria-pressed="false">
+              <span class="ignition-icon" aria-hidden="true">⏻</span> <span id="ignition-label">Start engine</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <footer>Torque and power are estimates at the crankshaft.</footer>
+  </main>
+</body>
+</html>

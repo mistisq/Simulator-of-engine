@@ -1,0 +1,114 @@
+const TAU = 2 * Math.PI;
+const CYCLE = 2 * TAU;
+const RPM_PER_RADIAN = 60 / TAU;
+const IGNITION_FLASH_SECONDS = 0.042;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const wrap = (value, period) => ((value % period) + period) % period;
+
+const ENGINES = {
+  inline4: {
+    name: 'Inline-4', firingOrder: [1, 3, 4, 2], idle: 850, redline: 6900,
+    inertia: 0.22, peakTorque: 205,
+    audioHarmonics: [1, 0.72, 0.44, 0.30, 0.18, 0.12],
+  },
+  inline6: {
+    name: 'Inline-6', firingOrder: [1, 5, 3, 6, 2, 4], idle: 750, redline: 7200,
+    inertia: 0.32, peakTorque: 320,
+    audioHarmonics: [1, 0.52, 0.28, 0.14, 0.09, 0.06],
+  },
+  v8: {
+    name: 'V8', firingOrder: [1, 8, 7, 2, 6, 5, 4, 3], idle: 700, redline: 6500,
+    inertia: 0.43, peakTorque: 540, banks: [[1, 3, 5, 7], [2, 4, 6, 8]],
+    audioHarmonics: [1, 0.86, 0.51, 0.40, 0.31, 0.15],
+  },
+};
+
+// Typical normalized full-throttle torque for a naturally aspirated engine.
+const TORQUE_CURVE = [[0, 0.42], [0.15, 0.66], [0.36, 0.89], [0.57, 1], [0.8, 0.89], [1.05, 0.65]];
+function torqueFactor(speed) {
+  for (let i = 1; i < TORQUE_CURVE.length; i++) {
+    const [endSpeed, end] = TORQUE_CURVE[i];
+    if (speed <= endSpeed) {
+      const [startSpeed, start] = TORQUE_CURVE[i - 1];
+      return start + (end - start) * (speed - startSpeed) / (endSpeed - startSpeed);
+    }
+  }
+  return TORQUE_CURVE[TORQUE_CURVE.length - 1][1];
+}
+
+class Engine {
+  constructor(config) {
+    this.config = config;
+    this.cylinders = [];
+    config.firingOrder.forEach((number, index) => {
+      this.cylinders[number - 1] = { number, fireAngle: index * CYCLE / config.firingOrder.length, flash: 0 };
+    });
+    this.ignition = false;
+    this.state = 'off';
+    this.limiting = false;
+    this.starterTime = 0;
+    this.angle = 0;
+    this.omega = 0;
+    this.air = 0;
+    this.combustion = 0;
+    this.torque = 0;
+  }
+
+  get rpm() { return this.omega * RPM_PER_RADIAN; }
+  get horsepower() { return this.torque * this.omega / 745.7; }
+
+  cyclePhase(cylinder) {
+    return wrap(this.angle - cylinder.fireAngle, CYCLE);
+  }
+
+  toggleIgnition() {
+    this.ignition = !this.ignition;
+    this.limiting = false;
+    this.starterTime = 0;
+    this.state = this.ignition ? 'starting' : 'off';
+  }
+
+  step(dt, throttle, load) {
+    const { idle, redline, peakTorque, inertia } = this.config;
+    const rpm = this.rpm;
+    const idleAir = clamp(0.12 + (idle - rpm) / idle * 0.62, 0, 0.32);
+    const airTarget = this.ignition ? idleAir + throttle * (1 - idleAir) : 0;
+    this.air += (airTarget - this.air) * (1 - Math.exp(-dt / 0.14));
+
+    if (this.state === 'starting') {
+      this.starterTime += dt;
+      if (rpm >= idle * 0.72) this.state = 'running';
+      else if (this.starterTime > 1.8) this.stall();
+    }
+    if (this.state === 'running' && rpm < idle * 0.38) this.stall();
+    if (this.state === 'running') {
+      // Hysteresis gives the fuel-cut limiter room to recover before re-firing.
+      this.limiting = rpm >= (this.limiting ? redline - 170 : redline);
+    }
+
+    const firing = this.state === 'running' && !this.limiting;
+    const generated = firing ? this.air * peakTorque * torqueFactor(rpm / redline) : 0;
+    const starter = this.state === 'starting' ? peakTorque * 0.34 : 0;
+    const friction = peakTorque * 0.046 + 0.025 * this.omega + 0.000035 * this.omega ** 2;
+    const brake = load * peakTorque * 0.86 * rpm / (rpm + 240);
+    const pulse = 1 + 0.12 * Math.cos(this.angle * this.cylinders.length / 2 - 1);
+    const previousOmega = this.omega;
+    // Net torque divided by inertia gives angular acceleration in rad/s².
+    this.omega = Math.max(0, this.omega + dt * (starter + generated * pulse - friction - brake) / inertia);
+    const advance = dt * (previousOmega + this.omega) / 2;
+    for (const cylinder of this.cylinders) {
+      cylinder.flash = Math.max(0, cylinder.flash - dt);
+      const untilFire = CYCLE - this.cyclePhase(cylinder);
+      if (firing && untilFire <= advance) cylinder.flash = IGNITION_FLASH_SECONDS;
+    }
+    this.angle = (this.angle + advance) % CYCLE;
+    this.combustion = firing ? this.air : 0;
+    this.torque += (Math.max(0, generated - friction) - this.torque) * (1 - Math.exp(-dt / 0.11));
+  }
+
+  stall() {
+    this.ignition = false;
+    this.limiting = false;
+    this.state = 'stalled';
+  }
+}
