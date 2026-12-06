@@ -51,16 +51,18 @@ class CarRenderer {
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.bodies = new WeakMap();
   }
 
-  draw(gearbox, brake, design, playbackRate, now) {
+  draw(gearbox, brake, design, playbackRate, now, frameRemainder = 0) {
     const { canvas, ctx } = this;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
     if (!width || !height) return;
     const braking = brake > 0;
-    const travel = gearbox.distance * 9;
+    const distance = gearbox.distance + gearbox.speed * frameRemainder;
+    const travel = distance * 9;
     const targetLead = Math.min(travel, gearbox.speed * 4, 58);
     const dt = Math.min((now - (this.lastFrame ?? now)) / 1000, 0.05);
     this.lastFrame = now;
@@ -69,9 +71,9 @@ class CarRenderer {
     const lead = Math.abs(easedLead - targetLead) < 0.05 ? targetLead : easedLead;
     this.gearbox = gearbox;
     if (canvas.width === width && canvas.height === height &&
-      this.distance === gearbox.distance && this.braking === braking &&
+      this.distance === distance && this.braking === braking &&
       this.design === design && this.playbackRate === playbackRate && this.lead === lead) return;
-    this.distance = gearbox.distance;
+    this.distance = distance;
     this.lead = lead;
     this.braking = braking;
     this.design = design;
@@ -91,11 +93,17 @@ class CarRenderer {
     this.drawRoad(designWidth, designHeight, roadY, cameraTravel);
 
     ctx.translate(designWidth / 2 - 29 + lead, roadY);
-    this.drawCar(gearbox, design, braking, playbackRate);
+    this.drawCar(distance, gearbox.speed, design, braking, playbackRate);
   }
 
-  drawLandscape(width, height, roadY, travel) {
-    const { ctx } = this;
+  skyLayer(width, height, roadY) {
+    if (this.sky?.width === width && this.sky.height === height) return this.sky.canvas;
+    const canvas = document.createElement('canvas');
+    const scale = Math.min(1, 1024 / Math.max(width, height));
+    canvas.width = Math.ceil(width * scale);
+    canvas.height = Math.ceil(height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(canvas.width / width, canvas.height / height);
     const horizon = roadY - 54;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, '#2b2436');
@@ -131,6 +139,13 @@ class CarRenderer {
       ctx.fill();
     }
 
+    this.sky = { canvas, width, height };
+    return canvas;
+  }
+
+  drawLandscape(width, height, roadY, travel) {
+    const { ctx } = this;
+    ctx.drawImage(this.skyLayer(width, height, roadY), 0, 0, width, height);
     this.drawRidge(width, roadY - 48, travel * 0.07, 93, '#765567');
     this.drawRidge(width, roadY - 28, travel * 0.16 + 152, 60, '#524553');
     this.drawRidge(width, roadY - 11, travel * 0.31 + 68, 38, '#3d393b');
@@ -227,7 +242,7 @@ class CarRenderer {
     }
   }
 
-  drawCar(gearbox, design, braking, playbackRate) {
+  drawCar(distance, speed, design, braking, playbackRate) {
     const { ctx } = this;
     const shadowWidth = (design.front - design.rear) / 2 + 47;
     ctx.save();
@@ -242,6 +257,48 @@ class CarRenderer {
     ctx.fill();
     ctx.restore();
 
+    ctx.drawImage(this.bodyLayer(design), -200, -120, 400, 110);
+
+    const radius = design.wheel;
+    const rotation = (distance / WHEEL_RADIUS) % TAU;
+    // Fade the spokes before frame-rate aliasing makes them look like they reverse.
+    const blur = clamp((speed * playbackRate - 3) / 6, 0, 1);
+    for (const x of [design.rear, design.front]) {
+      ctx.save();
+      ctx.translate(x, -radius);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 3, Math.PI, TAU);
+      ctx.strokeStyle = '#2d2227';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      this.drawWheel(radius, rotation, blur, design.spokes);
+      ctx.restore();
+    }
+
+    const [headlamp, taillamp] = design.lights;
+    ctx.fillStyle = braking ? '#ffa084' : '#b56764';
+    if (braking) {
+      ctx.shadowColor = '#ff7664';
+      ctx.shadowBlur = 10;
+    }
+    ctx.fill(taillamp);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#f6dba2';
+    ctx.fill(headlamp);
+    ctx.strokeStyle = '#30262a';
+    ctx.lineWidth = 1;
+    ctx.stroke(taillamp);
+    ctx.stroke(headlamp);
+  }
+
+  bodyLayer(design) {
+    const cached = this.bodies.get(design);
+    if (cached) return cached;
+    const canvas = document.createElement('canvas');
+    canvas.width = 800;
+    canvas.height = 220;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(2, 0, 0, 2, 400, 240);
     const paint = ctx.createLinearGradient(0, -108, 0, -21);
     paint.addColorStop(0, design.paint[0]);
     paint.addColorStop(0.55, design.paint[1]);
@@ -299,42 +356,13 @@ class CarRenderer {
       ctx.strokeStyle = '#b08a7860';
       ctx.stroke(design.intake);
     }
-    this.drawMirror(design);
+    this.drawMirror(ctx, design);
 
-    const radius = design.wheel;
-    const rotation = (gearbox.distance / WHEEL_RADIUS) % TAU;
-    // Fade the spokes before frame-rate aliasing makes them look like they reverse.
-    const blur = clamp((gearbox.speed * playbackRate - 3) / 6, 0, 1);
-    for (const x of [design.rear, design.front]) {
-      ctx.save();
-      ctx.translate(x, -radius);
-      ctx.beginPath();
-      ctx.arc(0, 0, radius + 3, Math.PI, TAU);
-      ctx.strokeStyle = '#2d2227';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-      this.drawWheel(radius, rotation, blur, design.spokes);
-      ctx.restore();
-    }
-
-    const [headlamp, taillamp] = design.lights;
-    ctx.fillStyle = braking ? '#ffa084' : '#b56764';
-    if (braking) {
-      ctx.shadowColor = '#ff7664';
-      ctx.shadowBlur = 10;
-    }
-    ctx.fill(taillamp);
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = '#f6dba2';
-    ctx.fill(headlamp);
-    ctx.strokeStyle = '#30262a';
-    ctx.lineWidth = 1;
-    ctx.stroke(taillamp);
-    ctx.stroke(headlamp);
+    this.bodies.set(design, canvas);
+    return canvas;
   }
 
-  drawMirror(design) {
-    const { ctx } = this;
+  drawMirror(ctx, design) {
     const [x, y, width, height] = design.mirror;
     // The near-side mirror sits at the A-pillar, attached to the door by a short stalk.
     ctx.save();

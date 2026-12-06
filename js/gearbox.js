@@ -4,6 +4,14 @@ const TRANSMISSIONS = {
   inline6: { ratios: [0, 4.06, 2.40, 1.65, 1.24, 1, 0.84, 0.69], finalDrive: 3.46, shiftTime: 0.16 },
   v8: { ratios: [0, 4.56, 2.97, 2.08, 1.69, 1.27, 1, 0.85, 0.65], finalDrive: 3.25, shiftTime: 0.18 },
 };
+// Representative drag coefficients and frontal areas (m²) for each illustrated car.
+const VEHICLE_AERODYNAMICS = {
+  inline3: { cd: 0.34, area: 2.15 },
+  inline4: { cd: 0.28, area: 2.24 },
+  inline6: { cd: 0.26, area: 2.19 },
+  v8: { cd: 0.32, area: 2.30 },
+};
+const AIR_DENSITY = 1.225; // kg/m³
 const WHEEL_RADIUS = 0.31; // m
 const VEHICLE_MASS = 1320; // kg
 const MAX_BRAKE_FORCE = VEHICLE_MASS * 8; // N
@@ -15,10 +23,12 @@ class Gearbox {
   engagement = 0;
   shiftTime = 0;
 
-  constructor(transmission = TRANSMISSIONS.inline4) {
+  constructor(transmission = TRANSMISSIONS.inline4, aero = VEHICLE_AERODYNAMICS.inline4) {
     this.transmission = transmission;
+    this.dragFactor = 0.5 * AIR_DENSITY * aero.cd * aero.area;
   }
 
+  get aeroDrag() { return this.dragFactor * this.speed ** 2; }
   get ratio() { return this.transmission.ratios[this.gear]; }
   get gearCount() { return this.transmission.ratios.length - 1; }
 
@@ -31,7 +41,7 @@ class Gearbox {
 
   step(dt, engine, engineTorque, throttle, brake) {
     const ratio = this.ratio * this.transmission.finalDrive;
-    const roadLoad = 155 + 0.41 * this.speed ** 2 + brake * MAX_BRAKE_FORCE;
+    const roadLoad = 155 + this.aeroDrag + brake * MAX_BRAKE_FORCE;
     const gearing = ratio / WHEEL_RADIUS;
     const shaftSpeed = this.speed * gearing;
     const shaftRpm = shaftSpeed * RPM_PER_RADIAN;

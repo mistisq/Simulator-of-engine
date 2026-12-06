@@ -68,8 +68,8 @@ class Engine {
   get rpm() { return this.omega * RPM_PER_RADIAN; }
   get horsepower() { return this.torque * this.omega / 745.7; }
 
-  cyclePhase(cylinder) {
-    const phase = this.angle - cylinder.fireAngle;
+  cyclePhase(cylinder, angle = this.angle) {
+    const phase = angle - cylinder.fireAngle;
     return phase < 0 ? phase + CYCLE : phase;
   }
 

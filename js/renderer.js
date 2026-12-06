@@ -43,21 +43,21 @@ class EngineRenderer {
     return piston;
   }
 
-  draw(engine, slowMotion, pair) {
+  draw(engine, slowMotion, pair, angle = engine.angle) {
     const { canvas, ctx, width, height } = this;
     if (!width || !height) return;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const pixelWidth = Math.round(width * ratio);
     const pixelHeight = Math.round(height * ratio);
     const active = engine.state === 'running';
-    const unchanged = this.lastEngine === engine && this.lastAngle === engine.angle &&
+    const unchanged = this.lastEngine === engine && this.lastAngle === angle &&
       this.lastActive === active && this.lastSlowMotion === slowMotion && this.lastPair === pair &&
       this.lastWidth === width && this.lastHeight === height &&
       canvas.width === pixelWidth && canvas.height === pixelHeight;
     if (unchanged) return;
 
     this.lastEngine = engine;
-    this.lastAngle = engine.angle;
+    this.lastAngle = angle;
     this.lastActive = active;
     this.lastSlowMotion = slowMotion;
     this.lastPair = pair;
@@ -112,7 +112,7 @@ class EngineRenderer {
     this.rail(start - 31, y - 130, end + 31, y - 130, 20, '#463632', '#806253');
     for (let column = 0; column < columns; column++) {
       const cylinder = engine.cylinders[offset + column];
-      const phase = engine.cyclePhase(cylinder);
+      const phase = engine.cyclePhase(cylinder, this.lastAngle);
       ctx.save();
       ctx.translate(start + column * spacing, y);
       this.drawCrank(phase);
@@ -129,7 +129,7 @@ class EngineRenderer {
     const bankAngle = Math.PI / 4;
     const first = engine.cylinders[left[selected] - 1];
     const second = engine.cylinders[right[selected] - 1];
-    const phase = engine.cyclePhase(first);
+    const phase = engine.cyclePhase(first, this.lastAngle);
 
     ctx.fillStyle = '#e7c9a6';
     ctx.textAlign = 'center';
@@ -150,7 +150,7 @@ class EngineRenderer {
     this.drawCrank(phase);
     this.drawCylinder(first, phase, active, slowMotion);
     ctx.rotate(2 * bankAngle);
-    this.drawCylinder(second, engine.cyclePhase(second), active, slowMotion);
+    this.drawCylinder(second, engine.cyclePhase(second, this.lastAngle), active, slowMotion);
     ctx.restore();
 
     this.drawThrows(engine, left, right, selected, stacked ? 26 : 410, stacked ? 303 : 67, stacked);
@@ -168,7 +168,7 @@ class EngineRenderer {
 
     for (let i = 0; i < left.length; i++) {
       const center = x + 34 + i * step;
-      const phase = engine.cyclePhase(engine.cylinders[left[i] - 1]) + Math.PI / 4;
+      const phase = engine.cyclePhase(engine.cylinders[left[i] - 1], this.lastAngle) + Math.PI / 4;
       ctx.save();
       ctx.translate(center, shaftY);
       ctx.scale(0.76, 0.76);
