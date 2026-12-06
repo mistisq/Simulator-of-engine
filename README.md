@@ -19,7 +19,9 @@ Changing engines stops the car, returns the gearbox to neutral, and resets the c
 | Inline-3 | 1–2–3 | 6,600 |
 | Inline-4 | 1–3–4–2 | 6,900 |
 | Inline-6 | 1–5–3–6–2–4 | 7,200 |
-| Cross-plane V8 | 1–8–7–2–6–5–4–3 | 6,500 |
+| 90° cross-plane V8 | 1–8–7–2–6–5–4–3 | 6,500 |
+
+The V8 cutaway shows two banks at 90° with four shared crankpins phased a quarter turn apart. Its synthesized exhaust follows the firing sequence of each bank. The geometry and sound are illustrative.
 
 Telemetry shows crankshaft torque after internal friction and before drivetrain load. Horsepower is derived from torque and shaft speed. Coolant starts at 22 °C, warms with combustion, and cools with airflow and after shutdown.
 
