@@ -9,6 +9,7 @@
   <script defer src="js/engine.js"></script>
   <script defer src="js/gearbox.js"></script>
   <script defer src="js/renderer.js"></script>
+  <script defer src="js/car-renderer.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/app.js"></script>
 </head>
@@ -28,18 +29,20 @@
           <div class="status" id="status" role="status" data-state="off">Ignition off</div>
         </header>
         <div class="stage">
+          <canvas id="car-view" hidden role="img" aria-label="Side view of the simulated car and road"></canvas>
           <canvas id="engine-view" role="img" aria-label="Four-stroke engine cutaway showing pistons, connecting rods and crankshaft">
             Engine animation requires HTML Canvas.
           </canvas>
         </div>
-        <ul class="legend" aria-label="Four-stroke cycle">
+        <ul id="stroke-legend" class="legend" aria-label="Four-stroke cycle">
           <li class="intake"><span aria-hidden="true"></span>Intake</li>
           <li class="compression"><span aria-hidden="true"></span>Compression</li>
           <li class="power"><span aria-hidden="true"></span>Power</li>
           <li class="exhaust"><span aria-hidden="true"></span>Exhaust</li>
         </ul>
         <div class="cutaway-footer">
-          <p class="firing">Firing order <span id="firing-order">1 → 3 → 4 → 2</span></p>
+          <p class="firing" id="firing-details">Firing order <span id="firing-order">1 → 3 → 4 → 2</span></p>
+          <button class="button view-button" id="view-toggle" type="button" aria-pressed="false">Car view</button>
           <button class="button slow-button" id="slow-motion" type="button" aria-pressed="false">Slow motion</button>
         </div>
       </section>
@@ -95,9 +98,9 @@
               <input id="throttle" type="range" min="0" max="100" value="0">
             </div>
             <div class="slider">
-              <label for="load">Brake load</label>
-              <output id="load-value" for="load" aria-hidden="true">0%</output>
-              <input id="load" type="range" min="0" max="100" value="0">
+              <label for="brake">Brake</label>
+              <output id="brake-value" for="brake" aria-hidden="true">0%</output>
+              <input id="brake" type="range" min="0" max="100" value="0">
             </div>
             <button class="button ignition-button" id="ignition" type="button" aria-pressed="false">
               <span class="ignition-icon" aria-hidden="true"></span>

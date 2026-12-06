@@ -5,7 +5,9 @@
   const engineHeading = byId('engine-heading');
   const slowButton = byId('slow-motion');
   const throttle = byId('throttle');
-  const load = byId('load');
+  const brake = byId('brake');
+  const carCanvas = byId('car-view');
+  const viewToggle = byId('view-toggle');
   const ignition = byId('ignition');
   const ignitionLabel = byId('ignition-label');
   const sound = byId('sound');
@@ -21,6 +23,7 @@
   const firingOrder = byId('firing-order');
   const audio = new EngineAudio();
   const renderer = new EngineRenderer(canvas);
+  const carRenderer = new CarRenderer(carCanvas);
   const gearSelector = byId('gearbox');
   const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   const gaugeMax = 8000;
@@ -33,6 +36,7 @@
   let gearbox;
   let slowMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let gaugePercent;
+  let carView = false;
 
   function bindRange(input) {
     const output = byId(input.id + '-value');
@@ -48,7 +52,7 @@
   }
 
   const getThrottle = bindRange(throttle);
-  const getLoad = bindRange(load);
+  const getBrake = bindRange(brake);
 
   function reading(element, value) {
     const formatted = numbers.format(value);
@@ -63,7 +67,7 @@
     limiterDisplay = 0;
     accumulator = 0;
     audio.silence();
-    engineHeading.textContent = config.name + ' cutaway';
+    updateViewHeading();
     canvas.setAttribute('aria-label', config.name + ' cutaway showing pistons, connecting rods and crankshaft');
     firingOrder.textContent = config.firingOrder.join(' → ');
     const redStart = 100 * config.redline / gaugeMax;
@@ -88,6 +92,20 @@
       ignitionLabel.textContent = engine.ignition ? 'Stop engine' : 'Start engine';
     }
   }
+
+  function updateViewHeading() {
+    engineHeading.textContent = carView ? 'Car simulation' : engine.config.name + ' cutaway';
+  }
+
+  viewToggle.addEventListener('click', () => {
+    carView = !carView;
+    viewToggle.setAttribute('aria-pressed', String(carView));
+    carCanvas.hidden = !carView;
+    canvas.hidden = carView;
+    byId('stroke-legend').hidden = carView;
+    byId('firing-details').hidden = carView;
+    updateViewHeading();
+  });
 
   configuration.addEventListener('change', selectEngine);
   slowButton.addEventListener('click', () => {
@@ -122,22 +140,22 @@
     lastFrame = now;
     accumulator += elapsed;
     const requestedThrottle = getThrottle();
-    const requestedLoad = getLoad();
+    const requestedBrake = getBrake();
     limiterDisplay = Math.max(0, limiterDisplay - elapsed);
     if (!engine.ignition && engine.omega === 0 && gearbox.speed === 0) {
       // Cooling and instrument decay can use one step when nothing is rotating.
-      engine.step(accumulator, 0, 0, 0, 0);
+      if (accumulator > 0) engine.step(accumulator, 0, requestedBrake, gearbox);
       accumulator = 0;
     } else {
       while (accumulator >= step) {
-        const drivetrainTorque = gearbox.step(step, engine, requestedThrottle);
-        engine.step(step, requestedThrottle, requestedLoad, drivetrainTorque, gearbox.speed);
+        engine.step(step, requestedThrottle, requestedBrake, gearbox);
         if (engine.limiting) limiterDisplay = 0.3;
         accumulator -= step;
       }
     }
 
-    renderer.draw(engine, slowMotion);
+    if (carView) carRenderer.draw(gearbox, requestedBrake);
+    else renderer.draw(engine, slowMotion);
     audio.update(engine);
     const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
     if (gaugePercent !== progress) {

@@ -72,7 +72,8 @@ class Engine {
     this.state = this.ignition ? 'starting' : 'off';
   }
 
-  step(dt, throttle, load, drivetrainTorque, roadSpeed) {
+  step(dt, throttle, brake, gearbox) {
+    if (brake > 0) throttle = 0;
     const { idle, redline, peakTorque, inertia, torqueRipple } = this.config;
     const rpm = this.rpm;
     const idleAir = clamp(0.12 + (idle - rpm) / idle * 0.62, 0, 0.32);
@@ -94,11 +95,12 @@ class Engine {
     const generated = firing ? this.air * peakTorque * torqueFactor(rpm / redline) : 0;
     const starter = this.state === 'starting' ? peakTorque * 0.34 : 0;
     const friction = peakTorque * 0.046 + 0.025 * this.omega + 0.000035 * this.omega ** 2;
-    const brake = load * peakTorque * 0.86 * rpm / (rpm + 240);
     const pulse = 1 + torqueRipple * Math.cos(this.angle * this.cylinders.length / 2 - 1);
     const previousOmega = this.omega;
     // Net torque divided by inertia gives angular acceleration in rad/s².
-    const netTorque = starter + generated * pulse - friction - brake - drivetrainTorque;
+    const engineTorque = starter + generated * pulse - friction;
+    const clutchTorque = gearbox.step(dt, this, engineTorque, throttle, brake);
+    const netTorque = engineTorque - clutchTorque;
     this.omega = Math.max(0, this.omega + dt * netTorque / inertia);
     const advance = dt * (previousOmega + this.omega) / 2;
     for (const cylinder of this.cylinders) {
@@ -113,7 +115,7 @@ class Engine {
     // The thermostat gradually opens above 86 °C. Road speed increases radiator airflow.
     const heat = (firing ? 0.9 + 2.8 * generated / peakTorque : 0) + 0.55 * rpm / redline;
     const passiveCooling = 0.003 * (this.temperature - AMBIENT_TEMPERATURE);
-    const radiatorCooling = Math.max(0, this.temperature - 86) * (0.12 + 0.006 * roadSpeed);
+    const radiatorCooling = Math.max(0, this.temperature - 86) * (0.12 + 0.006 * gearbox.speed);
     this.temperature = Math.max(AMBIENT_TEMPERATURE, this.temperature + dt * (heat - passiveCooling - radiatorCooling));
   }
 
