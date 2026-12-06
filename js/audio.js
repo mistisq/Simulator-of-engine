@@ -1,3 +1,5 @@
+const AUDIO_REFERENCE_RPM = 1800;
+
 class EngineAudio {
   enabled = false;
 
@@ -7,8 +9,6 @@ class EngineAudio {
       this.enabled = false;
       return;
     }
-
-    // Create and resume the context inside the user's button gesture.
     if (!this.context) this.create();
     await this.context.resume();
     if (this.context.state !== 'running') throw new Error('Audio context did not start');
@@ -16,10 +16,7 @@ class EngineAudio {
   }
 
   silence() {
-    if (this.enabled) {
-      this.volume.gain.setTargetAtTime(0, this.context.currentTime, 0.025);
-      this.lastCombustion = undefined;
-    }
+    if (this.context) this.volume.gain.setTargetAtTime(0, this.context.currentTime, 0.024);
   }
 
   create() {
@@ -27,55 +24,87 @@ class EngineAudio {
     if (!Audio) throw new Error('Web Audio is unavailable');
     const context = new Audio();
     this.context = context;
-    this.oscillator = context.createOscillator();
-    const harmonics = new Float32Array([0, 1, 0.72, 0.44, 0.30, 0.18, 0.12]);
-    this.inlineWave = context.createPeriodicWave(new Float32Array(harmonics.length), harmonics);
-    this.tone = context.createBiquadFilter();
-    this.tone.type = 'lowpass';
-    this.tone.Q.value = 0.75;
+    this.cycles = new Map();
     this.volume = context.createGain();
     this.volume.gain.value = 0;
-    this.oscillator.connect(this.tone).connect(this.volume).connect(context.destination);
-    this.oscillator.start();
+    this.exhaustTone = context.createBiquadFilter();
+    this.exhaustTone.type = 'lowpass';
+    this.exhaustTone.Q.value = 0.3;
+    const rumbleCut = context.createBiquadFilter();
+    rumbleCut.type = 'highpass';
+    rumbleCut.frequency.value = 36;
+    rumbleCut.Q.value = 0.35;
+    this.exhaustTone.connect(rumbleCut).connect(this.volume);
+    this.intakeTone = context.createBiquadFilter();
+    this.intakeTone.type = 'bandpass';
+    this.intakeTone.Q.value = 0.65;
+    this.intakeLevel = context.createGain();
+    this.intakeLevel.gain.value = 0;
+    this.intakeTone.connect(this.intakeLevel).connect(this.volume);
+    this.volume.connect(context.destination);
+
+    const noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
+    const noise = noiseBuffer.getChannelData(0);
+    for (let i = 0; i < noise.length; i++) noise[i] = Math.random() * 2 - 1;
+    this.loop(noiseBuffer, this.intakeTone);
   }
 
-  crossPlaneWave(config) {
-    const real = new Float32Array(33);
-    const imaginary = new Float32Array(real.length);
-    const leftBank = config.banks[0];
-    // An uneven pulse train on each bank gives the two exhaust outlets a different cadence.
-    for (let bin = 1; bin < real.length; bin++) {
-      for (const [slot, cylinder] of config.firingOrder.entries()) {
-        const onLeft = leftBank.includes(cylinder);
-        const angle = bin * TAU * (slot / config.firingOrder.length + (onLeft ? 0 : 0.022));
-        const strength = (onLeft ? 1 : 0.77) / (1 + (bin / 12) ** 2);
-        real[bin] += strength * Math.cos(angle);
-        imaginary[bin] += strength * Math.sin(angle);
+  loop(buffer, destination, rate = 1) {
+    const source = this.context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.playbackRate.value = rate;
+    source.connect(destination);
+    source.start();
+    return source;
+  }
+
+  exhaustCycle(config) {
+    const sampleRate = this.context.sampleRate;
+    const frames = Math.round(sampleRate * 120 / AUDIO_REFERENCE_RPM);
+    const buffer = this.context.createBuffer(1, frames, sampleRate);
+    const samples = buffer.getChannelData(0);
+    const count = config.firingOrder.length;
+    const bodyHz = { 3: 108, 4: 137, 6: 165, 8: 91 }[count];
+
+    // Each exhaust pulse has a pressure transient and a damped resonant tail.
+    // Wrap the tails across the 720° boundary so playback loops cleanly.
+    for (const [slot, cylinder] of config.firingOrder.entries()) {
+      const farBank = config.banks?.[1].includes(cylinder);
+      const offset = Math.round(slot * frames / count + (farBank ? sampleRate * 0.0022 : 0));
+      const strength = (farBank ? 0.74 : 1) * (1 + 0.05 * Math.sin(cylinder * 2));
+      for (let i = 0; i < frames; i++) {
+        const t = i / sampleRate;
+        const attack = 1 - Math.exp(-t * 1800);
+        const body = Math.sin(TAU * bodyHz * t) * Math.exp(-t * 145);
+        const bark = 0.36 * Math.sin(TAU * bodyHz * 2.8 * t) * Math.exp(-t * 380);
+        const snap = 0.15 * Math.sin(TAU * 830 * t) * Math.exp(-t * 850);
+        samples[(offset + i) % frames] += strength * attack * (body + bark + snap);
       }
     }
-    return this.context.createPeriodicWave(real, imaginary);
+
+    const mean = samples.reduce((sum, sample) => sum + sample, 0) / frames;
+    const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample - mean)), 0);
+    for (let i = 0; i < frames; i++) samples[i] = 0.8 * (samples[i] - mean) / peak;
+    return buffer;
   }
 
   update(engine) {
-    if (!this.enabled) return;
-    const { rpm, combustion } = engine;
-    const count = engine.cylinders.length;
-    if (rpm === this.lastRpm && combustion === this.lastCombustion && count === this.lastCount) return;
-    this.lastRpm = rpm;
-    this.lastCombustion = combustion;
-    if (this.lastCount !== count) {
-      if (engine.config.banks) this.v8Wave ??= this.crossPlaneWave(engine.config);
-      this.oscillator.setPeriodicWave(engine.config.banks ? this.v8Wave : this.inlineWave);
-    }
-    this.lastCount = count;
+    if (!this.enabled || document.hidden) return;
+    const { rpm, combustion, config, boost } = engine;
     const now = this.context.currentTime;
-
-    // A four-stroke cylinder fires once every two revolutions.
-    const firingHz = rpm * count / 120;
-    const waveHz = engine.config.banks ? rpm / 120 : firingHz;
-    this.oscillator.frequency.setTargetAtTime(Math.max(1, waveHz), now, 0.035);
-    this.tone.frequency.setTargetAtTime(160 + firingHz * (1.8 + combustion * 2), now, 0.04);
-    const level = combustion > 0 ? 0.025 + combustion * 0.13 : 0;
-    this.volume.gain.setTargetAtTime(level, now, 0.025);
+    const rate = Math.max(0.35, rpm / AUDIO_REFERENCE_RPM);
+    if (this.config !== config) {
+      this.exhaust?.stop();
+      if (!this.cycles.has(config)) this.cycles.set(config, this.exhaustCycle(config));
+      this.exhaust = this.loop(this.cycles.get(config), this.exhaustTone, rate);
+      this.config = config;
+    }
+    this.exhaust.playbackRate.setTargetAtTime(rate, now, 0.035);
+    this.exhaustTone.frequency.setTargetAtTime(330 + rpm * 0.1 + combustion * 490, now, 0.055);
+    this.intakeTone.frequency.setTargetAtTime(620 + rpm * 0.12 + boost * 8, now, 0.06);
+    this.intakeLevel.gain.setTargetAtTime(0.05 + 0.24 * combustion + 0.002 * boost, now, 0.055);
+    const loudness = combustion > 0 ? 0.13 + 0.2 * Math.sqrt(combustion) : 0;
+    this.volume.gain.setTargetAtTime(loudness, now, 0.045);
   }
 }
