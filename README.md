@@ -1,18 +1,26 @@
 # Simulator-of-engine
 
-An interactive four-stroke Inline-4 simulator built with HTML5 Canvas, CSS, Vanilla JavaScript and Web Audio. It runs as static files with no dependencies or build step.
+An interactive four-stroke engine simulator built with HTML5 Canvas, CSS, Vanilla JavaScript and Web Audio. It runs as static files with no dependencies or build step.
 
 ## Run
 
 Open `index.html` in a modern browser. For GitHub Pages, choose **Settings → Pages → Deploy from a branch** and select `main` and `/ (root)` after merging.
 
-1. Select **Start engine**. In **N** (neutral), the engine revs freely. Select **1** and raise the throttle to move, then select **2–5** as speed increases. The clutch engages automatically after each shift.
+1. Choose an engine and select **Start engine**. In **N** (neutral), the engine revs freely. Select **1** and raise the throttle to move, then select **2–5** as speed increases. The clutch engages automatically after each shift.
 2. Increase **Brake load** to absorb torque at the crankshaft. A heavy load at low RPM can stall the engine. Reduce the load and start again.
 3. Select **Sound off** to enable synthesized audio. Sound starts muted.
+4. Select **Slow motion** to run the simulation at 1/20 speed and see the stroke name above each cylinder. Browsers set to prefer reduced motion start in slow motion.
 
-The cutaway labels each cylinder and colors its current stroke. The firing order is **1–3–4–2**, and the fuel cut starts at **6,900 RPM**. The telemetry shows crankshaft torque after internal friction and before brake or drivetrain load. Horsepower is derived from torque and shaft speed. Coolant starts at 22 °C, warms with combustion, and cools with airflow and after shutdown.
+Changing engines stops the car, returns the gearbox to neutral, and resets the coolant temperature. The cutaway colors each cylinder's current stroke using the legend. The tachometer marks the selected engine's fuel-cut limit.
 
-The simplified model uses slider-crank geometry, a representative torque curve, rotational inertia, idle control, a five-speed gearbox, and road resistance.
+| Engine | Firing order | Fuel-cut RPM |
+| --- | --- | ---: |
+| Inline-3 | 1–2–3 | 6,600 |
+| Inline-4 | 1–3–4–2 | 6,900 |
+| Inline-6 | 1–5–3–6–2–4 | 7,200 |
+| Cross-plane V8 | 1–8–7–2–6–5–4–3 | 6,500 |
+
+Telemetry shows crankshaft torque after internal friction and before brake or drivetrain load. Horsepower is derived from torque and shaft speed. Coolant starts at 22 °C, warms with combustion, and cools with airflow and after shutdown.
 
 ## Source
 

@@ -1,6 +1,9 @@
 (() => {
   const byId = (id) => document.getElementById(id);
   const canvas = byId('engine-view');
+  const configuration = byId('configuration');
+  const engineHeading = byId('engine-heading');
+  const slowButton = byId('slow-motion');
   const throttle = byId('throttle');
   const load = byId('load');
   const ignition = byId('ignition');
@@ -18,8 +21,6 @@
   const firingOrder = byId('firing-order');
   const audio = new EngineAudio();
   const renderer = new EngineRenderer(canvas);
-  const engine = new Engine();
-  const gearbox = new Gearbox();
   const gearSelector = byId('gearbox');
   const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   const gaugeMax = 8000;
@@ -28,37 +29,71 @@
     limiting: 'Rev limiter active', stalled: 'Stalled',
   };
   let limiterDisplay = 0;
+  let engine;
+  let gearbox;
+  let slowMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let gaugePercent;
 
   function bindRange(input) {
     const output = byId(input.id + '-value');
+    let value;
     const update = () => {
+      value = input.valueAsNumber / 100;
       output.value = input.value + '%';
       input.setAttribute('aria-valuetext', output.value);
     };
     input.addEventListener('input', update);
     update();
-    return () => Number(input.value) / 100;
+    return () => value;
   }
 
   const getThrottle = bindRange(throttle);
   const getLoad = bindRange(load);
 
+  function reading(element, value) {
+    const formatted = numbers.format(value);
+    if (element.textContent !== formatted) element.textContent = formatted;
+  }
+
+  function selectEngine() {
+    const config = ENGINE_CONFIGS[configuration.value];
+    engine = new Engine(config);
+    gearbox = new Gearbox();
+    gearSelector.querySelector('input[value="0"]').checked = true;
+    limiterDisplay = 0;
+    accumulator = 0;
+    audio.silence();
+    engineHeading.textContent = config.name + ' cutaway';
+    canvas.setAttribute('aria-label', config.name + ' cutaway showing pistons, connecting rods and crankshaft');
+    firingOrder.textContent = config.firingOrder.join(' → ');
+    const redStart = 100 * config.redline / gaugeMax;
+    redline.style.strokeDasharray = `0 ${redStart} ${100 - redStart} 0`;
+    updateTelemetry();
+  }
+
   function updateTelemetry() {
-    rpm.textContent = numbers.format(engine.rpm);
-    torque.textContent = numbers.format(engine.torque);
-    power.textContent = numbers.format(engine.horsepower);
-    temperature.textContent = numbers.format(engine.temperature);
+    reading(rpm, engine.rpm);
+    reading(torque, engine.torque);
+    reading(power, engine.horsepower);
+    reading(temperature, engine.temperature);
     temperature.toggleAttribute('data-hot', engine.temperature >= 105);
-    speed.textContent = numbers.format(gearbox.speed * 3.6);
+    reading(speed, gearbox.speed * 3.6);
     const state = engine.state === 'running' && limiterDisplay > 0 ? 'limiting' : engine.state;
     if (state !== status.dataset.state) {
       status.dataset.state = state;
       status.textContent = statusLabels[state];
     }
-    ignition.setAttribute('aria-pressed', String(engine.ignition));
-    ignitionLabel.textContent = engine.ignition ? 'Stop engine' : 'Start engine';
+    if (ignition.getAttribute('aria-pressed') !== String(engine.ignition)) {
+      ignition.setAttribute('aria-pressed', String(engine.ignition));
+      ignitionLabel.textContent = engine.ignition ? 'Stop engine' : 'Start engine';
+    }
   }
 
+  configuration.addEventListener('change', selectEngine);
+  slowButton.addEventListener('click', () => {
+    slowMotion = !slowMotion;
+    slowButton.setAttribute('aria-pressed', String(slowMotion));
+  });
   gearSelector.addEventListener('change', (event) => gearbox.shift(Number(event.target.value)));
   ignition.addEventListener('click', () => {
     engine.toggleIgnition();
@@ -83,23 +118,32 @@
   let accumulator = 0;
   const step = 1 / 480;
   function frame(now) {
-    const elapsed = Math.min((now - (lastFrame ?? now)) / 1000, 0.05);
+    const elapsed = Math.min((now - (lastFrame ?? now)) / 1000, 0.05) * (slowMotion ? 0.05 : 1);
     lastFrame = now;
     accumulator += elapsed;
     const requestedThrottle = getThrottle();
     const requestedLoad = getLoad();
     limiterDisplay = Math.max(0, limiterDisplay - elapsed);
-    while (accumulator >= step) {
-      const drivetrainTorque = gearbox.step(step, engine, requestedThrottle);
-      engine.step(step, requestedThrottle, requestedLoad, drivetrainTorque, gearbox.speed);
-      if (engine.limiting) limiterDisplay = 0.3;
-      accumulator -= step;
+    if (!engine.ignition && engine.omega === 0 && gearbox.speed === 0) {
+      // Cooling and instrument decay can use one step when nothing is rotating.
+      engine.step(accumulator, 0, 0, 0, 0);
+      accumulator = 0;
+    } else {
+      while (accumulator >= step) {
+        const drivetrainTorque = gearbox.step(step, engine, requestedThrottle);
+        engine.step(step, requestedThrottle, requestedLoad, drivetrainTorque, gearbox.speed);
+        if (engine.limiting) limiterDisplay = 0.3;
+        accumulator -= step;
+      }
     }
 
-    renderer.draw(engine);
+    renderer.draw(engine, slowMotion);
     audio.update(engine);
-    const gaugePercent = clamp(engine.rpm / gaugeMax * 100, 0, 100);
-    gauge.style.strokeDasharray = `${gaugePercent} 100`;
+    const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
+    if (gaugePercent !== progress) {
+      gaugePercent = progress;
+      gauge.style.strokeDasharray = `${progress} 100`;
+    }
     if (now - lastReading >= 100) {
       updateTelemetry();
       lastReading = now;
@@ -114,10 +158,7 @@
     if (document.hidden) audio.silence();
   });
 
-  gearbox.shift(Number(gearSelector.querySelector(':checked').value));
-  firingOrder.textContent = INLINE_FOUR.firingOrder.join(' → ');
-  const redStart = 100 * INLINE_FOUR.redline / gaugeMax;
-  redline.style.strokeDasharray = `0 ${redStart} ${100 - redStart} 0`;
-  updateTelemetry();
+  slowButton.setAttribute('aria-pressed', String(slowMotion));
+  selectEngine();
   requestAnimationFrame(frame);
 })();

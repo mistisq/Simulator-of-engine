@@ -18,13 +18,15 @@ class Gearbox {
     const ratio = GEAR_RATIOS[this.gear] * FINAL_DRIVE_RATIO;
     let clutchTorque = 0;
     if (ratio && engine.state === 'running') {
-      const aboveIdle = clamp((engine.rpm / INLINE_FOUR.idle - 0.72) / 0.65, 0, 1);
+      const { idle, peakTorque } = engine.config;
+      const aboveIdle = clamp((engine.rpm / idle - 0.72) / 0.65, 0, 1);
       const launch = clamp(Math.max(throttle * 3, this.speed / 5), 0, 1);
       const target = aboveIdle * launch;
       this.engagement += (target - this.engagement) * (1 - Math.exp(-dt / 0.17));
       const gearboxInputSpeed = this.speed / WHEEL_RADIUS * ratio;
       const slip = engine.omega - gearboxInputSpeed;
-      clutchTorque = this.engagement * clamp(2.4 * slip, -210, 210);
+      const clutchCapacity = peakTorque * 1.03;
+      clutchTorque = this.engagement * clamp(2.4 * slip, -clutchCapacity, clutchCapacity);
     } else {
       this.engagement = 0;
     }

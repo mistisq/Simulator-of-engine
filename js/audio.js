@@ -16,7 +16,10 @@ class EngineAudio {
   }
 
   silence() {
-    if (this.enabled) this.volume.gain.setTargetAtTime(0, this.context.currentTime, 0.025);
+    if (this.enabled) {
+      this.volume.gain.setTargetAtTime(0, this.context.currentTime, 0.025);
+      this.lastCombustion = undefined;
+    }
   }
 
   create() {
@@ -39,10 +42,15 @@ class EngineAudio {
   update(engine) {
     if (!this.enabled) return;
     const { rpm, combustion } = engine;
+    const count = engine.cylinders.length;
+    if (rpm === this.lastRpm && combustion === this.lastCombustion && count === this.lastCount) return;
+    this.lastRpm = rpm;
+    this.lastCombustion = combustion;
+    this.lastCount = count;
     const now = this.context.currentTime;
 
     // A four-stroke cylinder fires once every two revolutions.
-    const firingHz = rpm * engine.cylinders.length / 120;
+    const firingHz = rpm * count / 120;
     this.oscillator.frequency.setTargetAtTime(Math.max(18, firingHz), now, 0.035);
     this.tone.frequency.setTargetAtTime(160 + firingHz * (1.8 + combustion * 2), now, 0.04);
     const level = combustion > 0 ? 0.025 + combustion * 0.13 : 0;

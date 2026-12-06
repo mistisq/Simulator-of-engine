@@ -3,10 +3,24 @@ const CYCLE = 2 * TAU;
 const RPM_PER_RADIAN = 60 / TAU;
 const IGNITION_FLASH_SECONDS = 0.042;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const wrap = (value, period) => ((value % period) + period) % period;
-
-const INLINE_FOUR = {
-  firingOrder: [1, 3, 4, 2], idle: 850, redline: 6900, inertia: 0.22, peakTorque: 205,
+const ENGINE_CONFIGS = {
+  inline3: {
+    name: 'Inline-3', firingOrder: [1, 2, 3], idle: 900, redline: 6600,
+    inertia: 0.16, peakTorque: 144, torqueRipple: 0.16,
+  },
+  inline4: {
+    name: 'Inline-4', firingOrder: [1, 3, 4, 2], idle: 850, redline: 6900,
+    inertia: 0.22, peakTorque: 205, torqueRipple: 0.12,
+  },
+  inline6: {
+    name: 'Inline-6', firingOrder: [1, 5, 3, 6, 2, 4], idle: 750, redline: 7200,
+    inertia: 0.32, peakTorque: 320, torqueRipple: 0.08,
+  },
+  v8: {
+    name: 'Cross-plane V8', firingOrder: [1, 8, 7, 2, 6, 5, 4, 3], idle: 700, redline: 6500,
+    inertia: 0.43, peakTorque: 540, torqueRipple: 0.06,
+    banks: [[1, 3, 5, 7], [2, 4, 6, 8]],
+  },
 };
 const AMBIENT_TEMPERATURE = 22;
 
@@ -24,8 +38,9 @@ function torqueFactor(speed) {
 }
 
 class Engine {
-  constructor() {
-    const { firingOrder } = INLINE_FOUR;
+  constructor(config) {
+    this.config = config;
+    const { firingOrder } = config;
     this.cylinders = [];
     firingOrder.forEach((number, index) => {
       this.cylinders[number - 1] = { number, fireAngle: index * CYCLE / firingOrder.length, flash: 0 };
@@ -46,7 +61,8 @@ class Engine {
   get horsepower() { return this.torque * this.omega / 745.7; }
 
   cyclePhase(cylinder) {
-    return wrap(this.angle - cylinder.fireAngle, CYCLE);
+    const phase = this.angle - cylinder.fireAngle;
+    return phase < 0 ? phase + CYCLE : phase;
   }
 
   toggleIgnition() {
@@ -57,7 +73,7 @@ class Engine {
   }
 
   step(dt, throttle, load, drivetrainTorque, roadSpeed) {
-    const { idle, redline, peakTorque, inertia } = INLINE_FOUR;
+    const { idle, redline, peakTorque, inertia, torqueRipple } = this.config;
     const rpm = this.rpm;
     const idleAir = clamp(0.12 + (idle - rpm) / idle * 0.62, 0, 0.32);
     const airTarget = this.ignition ? idleAir + throttle * (1 - idleAir) : 0;
@@ -79,7 +95,7 @@ class Engine {
     const starter = this.state === 'starting' ? peakTorque * 0.34 : 0;
     const friction = peakTorque * 0.046 + 0.025 * this.omega + 0.000035 * this.omega ** 2;
     const brake = load * peakTorque * 0.86 * rpm / (rpm + 240);
-    const pulse = 1 + 0.12 * Math.cos(this.angle * this.cylinders.length / 2 - 1);
+    const pulse = 1 + torqueRipple * Math.cos(this.angle * this.cylinders.length / 2 - 1);
     const previousOmega = this.omega;
     // Net torque divided by inertia gives angular acceleration in rad/s².
     const netTorque = starter + generated * pulse - friction - brake - drivetrainTorque;
