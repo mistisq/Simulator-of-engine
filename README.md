@@ -9,7 +9,7 @@ Open `index.html` in a modern browser. For GitHub Pages, choose **Settings → P
 1. Choose an engine and select **Start engine**. In **N** (neutral), the engine revs freely. Select **1** and raise the throttle to move, then select **2–5** as speed increases. The clutch engages automatically after each shift. It waits to engage a lower gear if road speed would push the engine past its rev limit.
 2. Use **Brake** to slow the car at the wheels, including in neutral or with the ignition off. Braking takes priority over throttle.
 3. Select **Sound off** to enable synthesized audio. Sound starts muted.
-4. Select **Car view** to switch between the engine cutaway and a side view of the moving car. Both views share the same controls.
+4. Select **Car view** to switch between the engine cutaway and a side view of the moving car. Both views share the same controls. Each engine has its own car style. The car moves with road speed, so revving in neutral leaves it stationary.
 5. Select **Slow motion** to run the simulation at 1/20 speed and see the stroke name above each cylinder in the cutaway. Browsers set to prefer reduced motion start in slow motion.
 
 Changing engines stops the car, returns the gearbox to neutral, and resets the coolant temperature. The cutaway colors each cylinder's current stroke using the legend. The tachometer marks the selected engine's fuel-cut limit.

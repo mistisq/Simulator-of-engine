@@ -94,7 +94,8 @@
   }
 
   function updateViewHeading() {
-    engineHeading.textContent = carView ? 'Car simulation' : engine.config.name + ' cutaway';
+    engineHeading.textContent = carView ? CAR_DESIGNS[configuration.value].name : engine.config.name + ' cutaway';
+    carCanvas.setAttribute('aria-label', CAR_DESIGNS[configuration.value].name + ' on a simulated road');
   }
 
   viewToggle.addEventListener('click', () => {
@@ -154,7 +155,7 @@
       }
     }
 
-    if (carView) carRenderer.draw(gearbox, requestedBrake);
+    if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value]);
     else renderer.draw(engine, slowMotion);
     audio.update(engine);
     const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
