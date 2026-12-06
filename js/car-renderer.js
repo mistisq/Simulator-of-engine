@@ -11,23 +11,38 @@ class CarRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.sprites = new Image();
+    this.sprites.addEventListener('load', () => {
+      const artwork = document.createElement('canvas');
+      artwork.width = this.sprites.naturalWidth;
+      artwork.height = this.sprites.naturalHeight;
+      const paint = artwork.getContext('2d');
+      paint.filter = 'blur(1.2px) contrast(1.08) saturate(1.22) sepia(0.13)';
+      paint.drawImage(this.sprites, 0, 0);
+      paint.filter = 'none';
+      paint.globalCompositeOperation = 'source-atop';
+      paint.fillStyle = '#cb987e35';
+      paint.fillRect(0, 0, artwork.width, artwork.height);
+      this.artwork = artwork;
+    });
     this.sprites.src = 'assets/car-sprites.webp';
   }
 
-  draw(gearbox, brake, design) {
+  draw(gearbox, brake, design, playbackRate) {
     const { canvas, ctx } = this;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
     const braking = brake > 0;
     if (!width || !height) return;
-    const spritesReady = this.sprites.naturalWidth > 0;
+    const spritesReady = Boolean(this.artwork);
     if (canvas.width === width && canvas.height === height &&
-      this.distance === gearbox.distance && this.braking === braking && this.design === design && this.spritesReady === spritesReady) return;
+      this.distance === gearbox.distance && this.braking === braking && this.design === design && this.spritesReady === spritesReady &&
+      this.playbackRate === playbackRate) return;
     this.distance = gearbox.distance;
     this.braking = braking;
     this.design = design;
     this.spritesReady = spritesReady;
+    this.playbackRate = playbackRate;
 
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
@@ -99,34 +114,32 @@ class CarRenderer {
     if (!spritesReady) return;
     ctx.translate(360 - 44 * carScale + lead, 326);
     ctx.scale(carScale, carScale);
-    this.drawCar(gearbox, design, braking);
+    this.drawCar(gearbox, design, braking, playbackRate);
   }
 
-  drawCar(gearbox, design, braking) {
-    const { ctx, sprites } = this;
+  drawCar(gearbox, design, braking, playbackRate) {
+    const { ctx, artwork } = this;
     const [sx, sy, sourceWidth, sourceHeight] = design.source;
     const scale = design.length / sourceWidth;
-    const imageScaleX = sprites.naturalWidth / 1774;
-    const imageScaleY = sprites.naturalHeight / 887;
+    const imageScaleX = artwork.width / 1774;
+    const imageScaleY = artwork.height / 887;
     const left = -design.length / 2;
     const top = -sourceHeight * scale;
     ctx.fillStyle = '#191517a8';
     ctx.beginPath();
     ctx.ellipse(0, 2, design.length * 0.49, 10, 0, 0, TAU);
     ctx.fill();
-    ctx.drawImage(sprites, sx * imageScaleX, sy * imageScaleY, sourceWidth * imageScaleX, sourceHeight * imageScaleY,
+    ctx.drawImage(artwork, sx * imageScaleX, sy * imageScaleY, sourceWidth * imageScaleX, sourceHeight * imageScaleY,
       left, top, design.length, sourceHeight * scale);
 
+    const rotation = (gearbox.distance / WHEEL_RADIUS) % TAU;
+    // Fade the spokes into a radial blur before fast rotation can appear to reverse.
+    const blur = clamp((gearbox.speed * playbackRate - 4) / 8, 0, 1);
     for (const [x, y, radius] of design.wheels) {
       const rim = radius * scale;
       ctx.save();
       ctx.translate(left + (x - sx) * scale, top + (y - sy) * scale);
-      ctx.beginPath();
-      ctx.arc(0, 0, rim - 0.35, 0, TAU);
-      ctx.clip();
-      ctx.rotate((gearbox.distance / WHEEL_RADIUS) % TAU);
-      ctx.drawImage(sprites, (x - radius) * imageScaleX, (y - radius) * imageScaleY,
-        2 * radius * imageScaleX, 2 * radius * imageScaleY, -rim, -rim, 2 * rim, 2 * rim);
+      this.drawRim(rim, rotation, blur);
       ctx.restore();
     }
 
@@ -140,5 +153,36 @@ class CarRenderer {
       ctx.fillStyle = light;
       ctx.fillRect(lampX - 15, lampY - 15, 30, 30);
     }
+  }
+
+  drawRim(radius, rotation, blur) {
+    const { ctx } = this;
+    const disc = (size, color) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius * size, 0, TAU);
+      ctx.fill();
+    };
+    disc(1.04, '#272329');
+    disc(0.97, '#beae9b');
+    disc(0.85, '#48434a');
+    disc(0.79, '#74686a');
+    ctx.globalAlpha = blur * 0.75;
+    disc(0.75, '#b4a39a');
+    ctx.globalAlpha = 1 - blur;
+    ctx.rotate(rotation);
+    ctx.fillStyle = '#dad0bf';
+    for (let spoke = 0; spoke < 5; spoke++) {
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.09, 0);
+      ctx.lineTo(-radius * 0.15, -radius * 0.77);
+      ctx.lineTo(radius * 0.065, -radius * 0.77);
+      ctx.lineTo(radius * 0.11, 0);
+      ctx.fill();
+      ctx.rotate(TAU / 5);
+    }
+    ctx.globalAlpha = 1;
+    disc(0.25, '#d5c7b6');
+    disc(0.12, '#554b50');
   }
 }

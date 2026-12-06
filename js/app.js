@@ -206,7 +206,7 @@
       }
     }
 
-    if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value]);
+    if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value], slowMotion ? 0.05 : 1);
     else renderer.draw(engine, slowMotion, Number(v8Pair.value));
     audio.update(engine);
     const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
