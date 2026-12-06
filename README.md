@@ -1,1 +1,33 @@
 # Simulator-of-engine
+
+An interactive four-stroke engine simulator built with HTML5 Canvas, CSS, Vanilla JavaScript and Web Audio. It runs as static files with no dependencies or build step.
+
+## Run
+
+Open `index.html` in a modern browser. For GitHub Pages, choose **Settings → Pages → Deploy from a branch** and select `main` and `/ (root)` after merging.
+
+1. Choose an engine and select **Start engine**. In **N** (neutral), the engine revs freely. Select **1** and raise the throttle to move, then select **2–5** as speed increases. The clutch engages automatically after each shift. It waits to engage a lower gear if road speed would push the engine past its rev limit.
+2. Use **Brake** to slow the car at the wheels, including in neutral or with the ignition off. Braking takes priority over throttle.
+3. Select **Sound off** to enable synthesized audio. Sound starts muted.
+4. Select **Car view** to switch between the engine cutaway and a side view of the moving car. Both views share the same controls. Each engine has its own car style. The car moves with road speed, so revving in neutral leaves it stationary.
+5. Select **Slow motion** to run the simulation at 1/20 speed and see the stroke name above each cylinder in the cutaway. Browsers set to prefer reduced motion start in slow motion.
+
+Changing engines stops the car, returns the gearbox to neutral, and resets the coolant temperature. The cutaway colors each cylinder's current stroke using the legend. The tachometer marks the selected engine's fuel-cut limit.
+
+| Engine | Firing order | Fuel-cut RPM |
+| --- | --- | ---: |
+| Inline-3 | 1–2–3 | 6,600 |
+| Inline-4 | 1–3–4–2 | 6,900 |
+| Inline-6 | 1–5–3–6–2–4 | 7,200 |
+| Cross-plane V8 | 1–8–7–2–6–5–4–3 | 6,500 |
+
+Telemetry shows crankshaft torque after internal friction and before drivetrain load. Horsepower is derived from torque and shaft speed. Coolant starts at 22 °C, warms with combustion, and cools with airflow and after shutdown.
+
+## Source
+
+- `js/engine.js` handles four-stroke timing, crankshaft dynamics, and coolant temperature.
+- `js/gearbox.js` models gear ratios, clutch engagement, wheel braking, and road speed.
+- `js/renderer.js` draws the cutaway and stroke indicators.
+- `js/car-renderer.js` draws the car, road, wheels, and brake lights.
+- `js/audio.js` synthesizes exhaust sound from the firing frequency.
+- `js/app.js` connects the controls, telemetry, and simulation loop.
