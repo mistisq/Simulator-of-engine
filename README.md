@@ -9,7 +9,7 @@ Open `index.html` in a modern browser. For GitHub Pages, choose **Settings → P
 1. Choose an engine and select **Start engine**. In **N** (neutral), the engine revs freely. Select **1** and raise the throttle to move, then select **2–5** as speed increases. The clutch engages automatically after each shift. It waits to engage a lower gear if road speed would push the engine past its rev limit.
 2. Use **Brake** to slow the car at the wheels, including in neutral or with the ignition off. Braking takes priority over throttle.
 3. Select **Sound off** to enable synthesized audio. Sound starts muted.
-4. Select **Car view** to switch between the engine cutaway and a side view of the moving car. Both views share the same controls. Each engine has its own car style. The car moves with road speed, so revving in neutral leaves it stationary.
+4. Select **Car view** to switch between the engine cutaway and a side view of the moving car. Both views share the same controls. Each engine has its own photorealistic car sprite. The car moves with road speed, so revving in neutral leaves it stationary.
 5. Select **Slow motion** to run the simulation at 1/20 speed and see the stroke name above each cylinder in the cutaway. Browsers set to prefer reduced motion start in slow motion.
 
 Changing engines stops the car, returns the gearbox to neutral, and resets the coolant temperature. The cutaway colors each cylinder's current stroke using the legend. The tachometer marks the selected engine's fuel-cut limit.
@@ -21,7 +21,9 @@ Changing engines stops the car, returns the gearbox to neutral, and resets the c
 | Inline-6 | 1–5–3–6–2–4 | 7,200 |
 | 90° cross-plane V8 | 1–8–7–2–6–5–4–3 | 6,500 |
 
-The V8 cutaway shows two banks at 90° with four shared crankpins phased a quarter turn apart. Its synthesized exhaust follows the firing sequence of each bank. The geometry and sound are illustrative.
+The V8 front cutaway shows both banks at 90°. Select a crankpin to inspect its two cylinders while the crankshaft diagram shows all four throws a quarter turn apart. Its synthesized exhaust follows the firing sequence of each bank. The geometry and sound are illustrative.
+
+Open **Engine tuning** to try Stock, Sport naturally aspirated, Turbocharged, or Supercharged. Adjust induction, target boost, or throttle response to make a custom tune. Turbo boost builds with RPM and throttle. Supercharger boost responds more quickly and uses some crankshaft power. These settings are simulation estimates.
 
 Telemetry shows crankshaft torque after internal friction and before drivetrain load. Horsepower is derived from torque and shaft speed. Coolant starts at 22 °C, warms with combustion, and cools with airflow and after shutdown.
 

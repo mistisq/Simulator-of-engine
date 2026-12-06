@@ -2,6 +2,12 @@
   const byId = (id) => document.getElementById(id);
   const canvas = byId('engine-view');
   const configuration = byId('configuration');
+  const v8Pair = byId('v8-pair');
+  const preset = byId('tune-preset');
+  const induction = byId('induction');
+  const targetBoost = byId('target-boost');
+  const response = byId('response');
+  const boost = byId('boost');
   const engineHeading = byId('engine-heading');
   const slowButton = byId('slow-motion');
   const throttle = byId('throttle');
@@ -37,6 +43,8 @@
   let slowMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let gaugePercent;
   let carView = false;
+  let customTuning = { ...TUNING_PRESETS.stock };
+  let tuning = TUNING_PRESETS.stock;
 
   function bindRange(input) {
     const output = byId(input.id + '-value');
@@ -62,6 +70,7 @@
   function selectEngine() {
     const config = ENGINE_CONFIGS[configuration.value];
     engine = new Engine(config);
+    engine.tuning = tuning;
     gearbox = new Gearbox();
     gearSelector.querySelector('input[value="0"]').checked = true;
     limiterDisplay = 0;
@@ -82,6 +91,7 @@
     reading(temperature, engine.temperature);
     temperature.toggleAttribute('data-hot', engine.temperature >= 105);
     reading(speed, gearbox.speed * 3.6);
+    reading(boost, engine.boost);
     const state = engine.state === 'running' && limiterDisplay > 0 ? 'limiting' : engine.state;
     if (state !== status.dataset.state) {
       status.dataset.state = state;
@@ -93,7 +103,48 @@
     }
   }
 
+  function showTuning() {
+    induction.value = tuning.induction;
+    targetBoost.value = tuning.targetBoost;
+    response.value = tuning.response;
+    const boostText = tuning.targetBoost + ' kPa';
+    const responseText = tuning.response + '%';
+    byId('target-boost-value').value = boostText;
+    byId('response-value').value = responseText;
+    targetBoost.setAttribute('aria-valuetext', boostText);
+    response.setAttribute('aria-valuetext', responseText);
+    byId('boost-control').hidden = tuning.induction === 'na';
+    byId('tune-summary').textContent = preset.selectedOptions[0].text;
+    if (engine) engine.tuning = tuning;
+  }
+
+  preset.addEventListener('change', () => {
+    tuning = TUNING_PRESETS[preset.value] ?? customTuning;
+    showTuning();
+  });
+
+  function editTuning() {
+    const forced = induction.value !== 'na';
+    const boostTarget = targetBoost.valueAsNumber || (induction.value === 'turbo' ? 65 : 45);
+    const changingInduction = tuning.induction !== induction.value;
+    customTuning = {
+      induction: induction.value,
+      targetBoost: forced ? (changingInduction ? boostTarget : targetBoost.valueAsNumber) : 0,
+      response: response.valueAsNumber,
+      sport: false,
+    };
+    tuning = customTuning;
+    preset.value = 'custom';
+    showTuning();
+  }
+  induction.addEventListener('change', editTuning);
+  targetBoost.addEventListener('input', editTuning);
+  response.addEventListener('input', editTuning);
+
   function updateViewHeading() {
+    const v8View = !carView && Boolean(engine.config.banks);
+    byId('v8-pair-control').hidden = !v8View;
+    canvas.parentElement.toggleAttribute('data-v8', v8View);
     engineHeading.textContent = carView ? CAR_DESIGNS[configuration.value].name : engine.config.name + ' cutaway';
     carCanvas.setAttribute('aria-label', CAR_DESIGNS[configuration.value].name + ' on a simulated road');
   }
@@ -156,7 +207,7 @@
     }
 
     if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value]);
-    else renderer.draw(engine, slowMotion);
+    else renderer.draw(engine, slowMotion, Number(v8Pair.value));
     audio.update(engine);
     const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
     if (gaugePercent !== progress) {
@@ -178,6 +229,8 @@
   });
 
   slowButton.setAttribute('aria-pressed', String(slowMotion));
+  tuning = TUNING_PRESETS[preset.value] ?? customTuning;
+  showTuning();
   selectEngine();
   requestAnimationFrame(frame);
 })();

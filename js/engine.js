@@ -23,6 +23,12 @@ const ENGINE_CONFIGS = {
   },
 };
 const AMBIENT_TEMPERATURE = 22;
+const TUNING_PRESETS = {
+  stock: { induction: 'na', targetBoost: 0, response: 50, sport: false },
+  sport: { induction: 'na', targetBoost: 0, response: 82, sport: true },
+  turbo: { induction: 'turbo', targetBoost: 65, response: 65, sport: false },
+  supercharged: { induction: 'supercharged', targetBoost: 45, response: 75, sport: false },
+};
 
 // Typical normalized full-throttle torque for a naturally aspirated engine.
 const TORQUE_CURVE = [[0, 0.42], [0.15, 0.66], [0.36, 0.89], [0.57, 1], [0.8, 0.89], [1.05, 0.65]];
@@ -55,6 +61,8 @@ class Engine {
     this.combustion = 0;
     this.torque = 0;
     this.temperature = AMBIENT_TEMPERATURE;
+    this.tuning = TUNING_PRESETS.stock;
+    this.boost = 0;
   }
 
   get rpm() { return this.omega * RPM_PER_RADIAN; }
@@ -78,7 +86,9 @@ class Engine {
     const rpm = this.rpm;
     const idleAir = clamp(0.12 + (idle - rpm) / idle * 0.62, 0, 0.32);
     const airTarget = this.ignition ? idleAir + throttle * (1 - idleAir) : 0;
-    this.air += (airTarget - this.air) * (1 - Math.exp(-dt / 0.14));
+    const { induction, targetBoost, response, sport } = this.tuning;
+    const responseTime = 0.23 - response * 0.0018;
+    this.air += (airTarget - this.air) * (1 - Math.exp(-dt / responseTime));
 
     if (this.state === 'starting') {
       this.starterTime += dt;
@@ -92,9 +102,19 @@ class Engine {
     }
 
     const firing = this.state === 'running' && !this.limiting;
-    const generated = firing ? this.air * peakTorque * torqueFactor(rpm / redline) : 0;
+    let requestedBoost = 0;
+    if (this.state === 'running') {
+      if (induction === 'turbo') requestedBoost = targetBoost * throttle * clamp((rpm - 1450) / 2100, 0, 1);
+      if (induction === 'supercharged') requestedBoost = targetBoost * throttle * clamp(rpm / 1800, 0, 1);
+    }
+    const boostResponse = induction === 'turbo' && requestedBoost > this.boost ? 0.62 : 0.14;
+    this.boost += (requestedBoost - this.boost) * (1 - Math.exp(-dt / boostResponse));
+    const boostGain = this.boost / 135;
+    const sportGain = sport ? 0.09 * clamp(rpm / redline, 0, 1) : 0;
+    const generated = firing ? this.air * peakTorque * torqueFactor(rpm / redline) * (1 + boostGain + sportGain) : 0;
     const starter = this.state === 'starting' ? peakTorque * 0.34 : 0;
-    const friction = peakTorque * 0.046 + 0.025 * this.omega + 0.000035 * this.omega ** 2;
+    const blowerLoss = induction === 'supercharged' ? this.boost * 0.12 : 0;
+    const friction = peakTorque * 0.046 + 0.025 * this.omega + 0.000035 * this.omega ** 2 + blowerLoss;
     const pulse = 1 + torqueRipple * Math.cos(this.angle * this.cylinders.length / 2 - 1);
     const previousOmega = this.omega;
     // Net torque divided by inertia gives angular acceleration in rad/s².
