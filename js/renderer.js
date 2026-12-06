@@ -205,7 +205,8 @@ class EngineRenderer {
 
   drawCrank(phase) {
     const { ctx } = this;
-    this.circle(0, 0, 34, '#2e2826', '#69584c');
+    this.circle(0, 0, 34, '#2e2727', '#806957');
+    this.circle(0, 0, 30, '#382d2b', '#55443e');
     ctx.save();
     ctx.rotate(-phase);
     ctx.fillStyle = '#766454';
@@ -224,8 +225,14 @@ class EngineRenderer {
     const color = active ? this.strokeColors[stroke] : '#808c89';
     const flash = active && phase < Math.PI / 2 ? cylinder.flash / IGNITION_FLASH_SECONDS : 0;
 
-    ctx.fillStyle = '#211d1d';
+    ctx.fillStyle = '#211c1e';
     ctx.fillRect(-30, -122, 60, 101);
+    ctx.fillStyle = '#775d4f';
+    ctx.fillRect(-34, -120, 4, 97);
+    ctx.fillRect(30, -120, 4, 97);
+    ctx.fillStyle = '#d5a88135';
+    ctx.fillRect(-28, -120, 2, 97);
+    ctx.fillRect(26, -120, 2, 97);
     ctx.strokeStyle = '#93796b';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -252,8 +259,14 @@ class EngineRenderer {
     this.circle(pinX, pinY, 8, '#354143', '#a0acaa');
     ctx.drawImage(this.piston, -26, pistonY - 10, 52, 22);
 
-    ctx.fillStyle = '#4b3730';
-    ctx.fillRect(-34, -134, 68, 12);
+    ctx.fillStyle = '#5f453a';
+    ctx.beginPath();
+    ctx.roundRect(-36, -135, 72, 13, 3);
+    ctx.fill();
+    ctx.fillStyle = '#b7926d';
+    ctx.fillRect(-32, -134, 64, 1.5);
+    this.circle(-27, -128, 2.5, '#362c2b', '#b48c6c');
+    this.circle(27, -128, 2.5, '#362c2b', '#b48c6c');
     ctx.fillStyle = color;
     ctx.fillRect(-16, -128, 32, 4);
 

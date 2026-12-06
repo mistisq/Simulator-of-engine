@@ -3,25 +3,25 @@ const CAR_DESIGNS = {
     name: 'City hatchback', paint: ['#c2d4b8', '#7c9c81', '#445b50'], trim: '#d8ddbd',
     body: 'M-138 -28 L-143 -48 L-141 -69 L-116 -106 Q-110 -113 -81 -113 H3 Q25 -113 64 -75 L106 -67 Q132 -61 139 -44 L142 -28 Q135 -21 115 -20 H-125 Z',
     glass: 'M-127 -72 L-106 -103 H-56 V-72 Z M-48 -72 V-103 H1 Q19 -103 48 -72 Z',
-    rear: -86, front: 86, tail: -135, nose: 121, door: -48, wheel: 21,
+    rear: -86, front: 86, tail: -135, nose: 121, door: -48, mirror: [41, -73, 12, 7], wheel: 21,
   },
   inline4: {
     name: 'Sport sedan', paint: ['#e0d2a8', '#ac9769', '#695640'], trim: '#eddbac',
     body: 'M-153 -28 L-158 -49 L-141 -62 L-114 -66 Q-78 -105 -38 -105 H24 Q55 -104 83 -70 L134 -62 Q152 -57 158 -42 L160 -27 L149 -21 H-141 Z',
     glass: 'M-98 -70 Q-70 -97 -38 -97 H-16 V-70 Z M-8 -70 V-97 H24 Q47 -96 69 -70 Z',
-    rear: -98, front: 101, tail: -150, nose: 139, door: -17, wheel: 22,
+    rear: -98, front: 101, tail: -150, nose: 139, door: -17, mirror: [61, -71, 13, 7], wheel: 22,
   },
   inline6: {
     name: 'Grand tourer', paint: ['#b8c8d9', '#7d8faf', '#4c5872'], trim: '#c4ccdf',
     body: 'M-163 -28 L-165 -47 L-149 -59 L-122 -64 Q-96 -94 -50 -101 Q-13 -105 15 -88 L49 -68 L138 -63 Q161 -58 167 -42 L169 -27 L157 -21 H-150 Z',
     glass: 'M-110 -68 Q-77 -94 -42 -96 L-51 -68 Z M-43 -68 L-33 -96 Q3 -97 35 -68 Z',
-    rear: -106, front: 110, tail: -158, nose: 149, door: -42, wheel: 23,
+    rear: -106, front: 110, tail: -158, nose: 149, door: -42, mirror: [27, -70, 14, 6], wheel: 23,
   },
   v8: {
     name: 'Muscle coupe', paint: ['#eeb093', '#bd704f', '#763e31'], trim: '#ebbe9a',
     body: 'M-171 -28 L-173 -62 L-126 -65 L-91 -99 Q-81 -104 -55 -104 H-10 L45 -70 H85 L95 -77 H131 L149 -68 L169 -63 L176 -53 L178 -28 L164 -21 H-158 Z',
     glass: 'M-114 -71 L-87 -96 H-48 L-58 -71 Z M-49 -71 L-39 -96 H-11 L29 -71 Z',
-    rear: -111, front: 113, tail: -169, nose: 156, door: -46, wheel: 24,
+    rear: -111, front: 113, tail: -169, nose: 156, door: -46, mirror: [24, -73, 10, 7], wheel: 24,
   },
 };
 
@@ -99,20 +99,45 @@ class CarRenderer {
     ctx.arc(sunX, sunY, 27, 0, TAU);
     ctx.fill();
 
-    ctx.lineCap = 'round';
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#f2c3aa38';
-    for (const [x, y, length] of [[0.09, -163, 102], [0.27, -135, 66], [0.81, -171, 107], [0.54, -82, 113]]) {
+    for (const [position, y, length] of [[0.04, -150, 130], [0.29, -175, 73], [0.78, -169, 103], [0.54, -85, 113]]) {
+      const x = width * position;
+      const cloudY = horizon + y;
+      const cloud = ctx.createLinearGradient(x, cloudY - 12, x, cloudY + 8);
+      cloud.addColorStop(0, '#dbad9a00');
+      cloud.addColorStop(0.65, '#e4b5a52b');
+      cloud.addColorStop(1, '#e4b5a500');
+      ctx.fillStyle = cloud;
       ctx.beginPath();
-      ctx.moveTo(width * x, horizon + y);
-      ctx.lineTo(width * x + length, horizon + y);
-      ctx.stroke();
+      ctx.moveTo(x, cloudY);
+      ctx.bezierCurveTo(x + length * 0.30, cloudY + 4, x + length * 0.48, cloudY - 18, x + length, cloudY - 3);
+      ctx.quadraticCurveTo(x + length * 0.68, cloudY + 10, x, cloudY);
+      ctx.fill();
     }
 
     this.drawRidge(width, roadY - 48, travel * 0.07, 93, '#765567');
     this.drawRidge(width, roadY - 28, travel * 0.16 + 152, 60, '#524553');
     this.drawRidge(width, roadY - 11, travel * 0.31 + 68, 38, '#3d393b');
     this.drawTrees(width, roadY - 12, travel * 0.5);
+    const cabinX = width * 0.19 - (travel * 0.33) % (width + 170);
+    const cabinY = roadY - 16;
+    this.drawCabin(cabinX < -75 ? cabinX + width + 170 : cabinX, cabinY);
+  }
+
+  drawCabin(x, y) {
+    const { ctx } = this;
+    ctx.fillStyle = '#443636';
+    ctx.fillRect(x, y - 15, 34, 15);
+    ctx.fillRect(x + 23, y - 26, 4, 9);
+    ctx.fillStyle = '#594346';
+    ctx.beginPath();
+    ctx.moveTo(x - 4, y - 15);
+    ctx.lineTo(x + 14, y - 28);
+    ctx.lineTo(x + 38, y - 15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#d9a375';
+    ctx.fillRect(x + 5, y - 11, 5, 5);
+    ctx.fillRect(x + 23, y - 11, 5, 5);
   }
 
   drawRidge(width, y, travel, rise, color) {
@@ -213,10 +238,7 @@ class CarRenderer {
     ctx.stroke(design.glass);
     ctx.fillStyle = '#30272c';
     ctx.fillRect(design.door + 7, -60, 12, 2.5);
-    ctx.fillStyle = design.trim;
-    ctx.beginPath();
-    ctx.roundRect(design.front - 46, -73, 13, 6, 2);
-    ctx.fill();
+    this.drawMirror(design);
     ctx.fillStyle = '#292328';
     ctx.fillRect(design.nose - 8, -38, 19, 4);
     ctx.fillStyle = '#b7a18d';
@@ -247,6 +269,41 @@ class CarRenderer {
     ctx.shadowBlur = 0;
     ctx.fillStyle = '#f6dba2';
     ctx.fillRect(design.nose, -47, 13, 4);
+  }
+
+  drawMirror(design) {
+    const { ctx } = this;
+    const [x, y, width, height] = design.mirror;
+    // The near-side mirror sits at the A-pillar, attached to the door by a short stalk.
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#30292d';
+    ctx.beginPath();
+    ctx.moveTo(-3, 0);
+    ctx.lineTo(3, -1);
+    ctx.lineTo(5, 8);
+    ctx.lineTo(-5, 8);
+    ctx.closePath();
+    ctx.fill();
+
+    const shell = ctx.createLinearGradient(0, -height, 0, 1);
+    shell.addColorStop(0, design.paint[0]);
+    shell.addColorStop(1, design.paint[2]);
+    ctx.fillStyle = shell;
+    ctx.strokeStyle = '#3e3033';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(-width * 0.62, -height * 0.48);
+    ctx.quadraticCurveTo(-width * 0.65, -height, 0, -height);
+    ctx.quadraticCurveTo(width * 0.40, -height, width * 0.42, -height * 0.45);
+    ctx.quadraticCurveTo(width * 0.40, 0, 0, 0);
+    ctx.lineTo(-width * 0.50, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#dcc5a6';
+    ctx.fillRect(-width * 0.45, -height * 0.72, width * 0.45, 1);
+    ctx.restore();
   }
 
   drawWheel(radius, rotation, blur) {
