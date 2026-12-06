@@ -25,6 +25,10 @@ The V8 front cutaway shows both banks at 90°. Select a crankpin to inspect its 
 
 Open **Engine tuning** to try Stock, Sport naturally aspirated, Turbocharged, or Supercharged. Adjust induction, target boost, or throttle response to make a custom tune. Turbo boost builds with RPM and throttle. Supercharger boost responds more quickly and uses some crankshaft power. These settings are simulation estimates.
 
+Air drag uses an estimated drag coefficient and frontal area for each car. It rises with the square of road speed and is shown in newtons.
+
+The animation follows your display refresh rate and smooths motion between physics steps. Actual FPS depends on your display, browser, and device.
+
 Telemetry shows crankshaft torque after internal friction and before drivetrain load. Horsepower is derived from torque and shaft speed. Coolant starts at 22 °C, warms with combustion, and cools with airflow and after shutdown.
 
 ## Source
@@ -33,5 +37,5 @@ Telemetry shows crankshaft torque after internal friction and before drivetrain 
 - `js/gearbox.js` models gear ratios, clutch engagement, wheel braking, and road speed.
 - `js/renderer.js` draws the cutaway and stroke indicators.
 - `js/car-renderer.js` draws the car, road, wheels, and brake lights.
-- `js/audio.js` generates exhaust pulses from the firing order and blends in intake noise.
+- `js/audio.js` generates starter and intake sounds and varies the exhaust pulses across firing cycles.
 - `js/app.js` connects the controls, telemetry, and simulation loop.

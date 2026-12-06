@@ -175,7 +175,6 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 
 .stage canvas[hidden], .legend[hidden], .firing[hidden] { display: none; }
 
-.boost-metric { grid-column: 1 / -1; }
 .tuning { padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #2c2225; }
 .tuning summary { min-height: 44px; padding: 11px 0; cursor: pointer; font-size: .83rem; }
 .tuning summary span { float: right; color: var(--accent); font-size: .75rem; }

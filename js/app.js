@@ -8,6 +8,7 @@
   const targetBoost = byId('target-boost');
   const response = byId('response');
   const boost = byId('boost');
+  const airDrag = byId('air-drag');
   const engineHeading = byId('engine-heading');
   const slowButton = byId('slow-motion');
   const throttle = byId('throttle');
@@ -74,7 +75,7 @@
     const config = ENGINE_CONFIGS[configuration.value];
     engine = new Engine(config);
     engine.tuning = tuning;
-    gearbox = new Gearbox(TRANSMISSIONS[configuration.value]);
+    gearbox = new Gearbox(TRANSMISSIONS[configuration.value], VEHICLE_AERODYNAMICS[configuration.value]);
     gearInputs[0].checked = true;
     gearSelector.dataset.gears = gearbox.gearCount;
     gearboxLabel.textContent = gearbox.gearCount + '-speed gearbox';
@@ -103,6 +104,7 @@
     temperature.toggleAttribute('data-hot', engine.temperature >= 105);
     reading(speed, gearbox.speed * 3.6);
     reading(boost, engine.boost);
+    reading(airDrag, gearbox.aeroDrag);
     const state = engine.state === 'running' && limiterDisplay > 0 ? 'limiting' : engine.state;
     if (state !== status.dataset.state) {
       status.dataset.state = state;
@@ -227,8 +229,8 @@
       }
     }
 
-    if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value], slowMotion ? 0.05 : 1, now);
-    else renderer.draw(engine, slowMotion, Number(v8Pair.value));
+    if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value], slowMotion ? 0.05 : 1, now, accumulator);
+    else renderer.draw(engine, slowMotion, Number(v8Pair.value), (engine.angle + engine.omega * accumulator) % CYCLE);
     audio.update(engine);
     const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
     if (gaugePercent !== progress) {
