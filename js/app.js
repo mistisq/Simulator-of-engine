@@ -1,6 +1,5 @@
 (() => {
   const byId = (id) => document.getElementById(id);
-  const layout = byId('engine');
   const canvas = byId('engine-view');
   const throttle = byId('throttle');
   const load = byId('load');
@@ -12,18 +11,22 @@
   const rpm = byId('rpm');
   const torque = byId('torque');
   const power = byId('power');
+  const temperature = byId('temperature');
+  const speed = byId('speed');
   const gauge = byId('gauge-progress');
   const redline = document.querySelector('.gauge-redline');
   const firingOrder = byId('firing-order');
   const audio = new EngineAudio();
   const renderer = new EngineRenderer(canvas);
+  const engine = new Engine();
+  const gearbox = new Gearbox();
+  const gearSelector = byId('gearbox');
   const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   const gaugeMax = 8000;
   const statusLabels = {
     off: 'Ignition off', starting: 'Starting', running: 'Running',
     limiting: 'Rev limiter active', stalled: 'Stalled',
   };
-  let engine;
   let limiterDisplay = 0;
 
   function bindRange(input) {
@@ -40,20 +43,13 @@
   const getThrottle = bindRange(throttle);
   const getLoad = bindRange(load);
 
-  function selectEngine() {
-    engine = new Engine(ENGINES[layout.value]);
-    limiterDisplay = 0;
-    firingOrder.textContent = engine.config.firingOrder.join(' → ');
-    const redStart = 100 * engine.config.redline / gaugeMax;
-    redline.style.strokeDasharray = `0 ${redStart} ${100 - redStart} 0`;
-    canvas.setAttribute('aria-label', `${engine.config.name} cutaway showing pistons, connecting rods and crankshaft`);
-    updateTelemetry();
-  }
-
   function updateTelemetry() {
     rpm.textContent = numbers.format(engine.rpm);
     torque.textContent = numbers.format(engine.torque);
     power.textContent = numbers.format(engine.horsepower);
+    temperature.textContent = numbers.format(engine.temperature);
+    temperature.toggleAttribute('data-hot', engine.temperature >= 105);
+    speed.textContent = numbers.format(gearbox.speed * 3.6);
     const state = engine.state === 'running' && limiterDisplay > 0 ? 'limiting' : engine.state;
     if (state !== status.dataset.state) {
       status.dataset.state = state;
@@ -63,7 +59,7 @@
     ignitionLabel.textContent = engine.ignition ? 'Stop engine' : 'Start engine';
   }
 
-  layout.addEventListener('change', selectEngine);
+  gearSelector.addEventListener('change', (event) => gearbox.shift(Number(event.target.value)));
   ignition.addEventListener('click', () => {
     engine.toggleIgnition();
     limiterDisplay = 0;
@@ -94,7 +90,8 @@
     const requestedLoad = getLoad();
     limiterDisplay = Math.max(0, limiterDisplay - elapsed);
     while (accumulator >= step) {
-      engine.step(step, requestedThrottle, requestedLoad);
+      const drivetrainTorque = gearbox.step(step, engine, requestedThrottle);
+      engine.step(step, requestedThrottle, requestedLoad, drivetrainTorque, gearbox.speed);
       if (engine.limiting) limiterDisplay = 0.3;
       accumulator -= step;
     }
@@ -117,6 +114,10 @@
     if (document.hidden) audio.silence();
   });
 
-  selectEngine();
+  gearbox.shift(Number(gearSelector.querySelector(':checked').value));
+  firingOrder.textContent = INLINE_FOUR.firingOrder.join(' → ');
+  const redStart = 100 * INLINE_FOUR.redline / gaugeMax;
+  redline.style.strokeDasharray = `0 ${redStart} ${100 - redStart} 0`;
+  updateTelemetry();
   requestAnimationFrame(frame);
 })();

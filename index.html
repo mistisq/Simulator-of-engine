@@ -7,6 +7,7 @@
   <title>Engine Simulator</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="js/engine.js"></script>
+  <script defer src="js/gearbox.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/app.js"></script>
@@ -23,7 +24,7 @@
     <div class="dashboard-grid">
       <section class="panel engine-panel" aria-labelledby="engine-heading">
         <header class="panel-header">
-          <h2 id="engine-heading">Engine cutaway</h2>
+          <h2 id="engine-heading">Inline-4 cutaway</h2>
           <div class="status" id="status" role="status" data-state="off">Ignition off</div>
         </header>
         <div class="stage">
@@ -58,18 +59,25 @@
           <dl class="metrics">
             <div><dt>Torque</dt><dd><span id="torque">0</span> <small>N·m</small></dd></div>
             <div><dt>Power</dt><dd><span id="power">0</span> <small>hp</small></dd></div>
+            <div><dt>Coolant</dt><dd><span id="temperature">22</span> <small>°C</small></dd></div>
+            <div><dt>Road speed</dt><dd><span id="speed">0</span> <small>km/h</small></dd></div>
           </dl>
         </section>
 
         <section class="panel controls" aria-labelledby="controls-heading">
           <header class="panel-header"><h2 id="controls-heading">Controls</h2></header>
           <div class="control-body">
-            <label class="control-label" for="engine">Configuration</label>
-            <select id="engine">
-              <option value="inline4">Inline-4</option>
-              <option value="inline6">Inline-6</option>
-              <option value="v8">V8</option>
-            </select>
+            <fieldset class="gearbox" id="gearbox">
+              <legend>Gearbox</legend>
+              <div class="gear-options">
+                <label><input type="radio" name="gear" value="0" aria-label="Neutral" checked><span>N</span></label>
+                <label><input type="radio" name="gear" value="1" aria-label="First gear"><span>1</span></label>
+                <label><input type="radio" name="gear" value="2" aria-label="Second gear"><span>2</span></label>
+                <label><input type="radio" name="gear" value="3" aria-label="Third gear"><span>3</span></label>
+                <label><input type="radio" name="gear" value="4" aria-label="Fourth gear"><span>4</span></label>
+                <label><input type="radio" name="gear" value="5" aria-label="Fifth gear"><span>5</span></label>
+              </div>
+            </fieldset>
             <div class="slider">
               <label for="throttle">Throttle</label>
               <output id="throttle-value" for="throttle" aria-hidden="true">0%</output>

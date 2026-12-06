@@ -5,23 +5,10 @@ const IGNITION_FLASH_SECONDS = 0.042;
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const wrap = (value, period) => ((value % period) + period) % period;
 
-const ENGINES = {
-  inline4: {
-    name: 'Inline-4', firingOrder: [1, 3, 4, 2], idle: 850, redline: 6900,
-    inertia: 0.22, peakTorque: 205,
-    audioHarmonics: [1, 0.72, 0.44, 0.30, 0.18, 0.12],
-  },
-  inline6: {
-    name: 'Inline-6', firingOrder: [1, 5, 3, 6, 2, 4], idle: 750, redline: 7200,
-    inertia: 0.32, peakTorque: 320,
-    audioHarmonics: [1, 0.52, 0.28, 0.14, 0.09, 0.06],
-  },
-  v8: {
-    name: 'V8', firingOrder: [1, 8, 7, 2, 6, 5, 4, 3], idle: 700, redline: 6500,
-    inertia: 0.43, peakTorque: 540, banks: [[1, 3, 5, 7], [2, 4, 6, 8]],
-    audioHarmonics: [1, 0.86, 0.51, 0.40, 0.31, 0.15],
-  },
+const INLINE_FOUR = {
+  firingOrder: [1, 3, 4, 2], idle: 850, redline: 6900, inertia: 0.22, peakTorque: 205,
 };
+const AMBIENT_TEMPERATURE = 22;
 
 // Typical normalized full-throttle torque for a naturally aspirated engine.
 const TORQUE_CURVE = [[0, 0.42], [0.15, 0.66], [0.36, 0.89], [0.57, 1], [0.8, 0.89], [1.05, 0.65]];
@@ -37,11 +24,11 @@ function torqueFactor(speed) {
 }
 
 class Engine {
-  constructor(config) {
-    this.config = config;
+  constructor() {
+    const { firingOrder } = INLINE_FOUR;
     this.cylinders = [];
-    config.firingOrder.forEach((number, index) => {
-      this.cylinders[number - 1] = { number, fireAngle: index * CYCLE / config.firingOrder.length, flash: 0 };
+    firingOrder.forEach((number, index) => {
+      this.cylinders[number - 1] = { number, fireAngle: index * CYCLE / firingOrder.length, flash: 0 };
     });
     this.ignition = false;
     this.state = 'off';
@@ -52,6 +39,7 @@ class Engine {
     this.air = 0;
     this.combustion = 0;
     this.torque = 0;
+    this.temperature = AMBIENT_TEMPERATURE;
   }
 
   get rpm() { return this.omega * RPM_PER_RADIAN; }
@@ -68,8 +56,8 @@ class Engine {
     this.state = this.ignition ? 'starting' : 'off';
   }
 
-  step(dt, throttle, load) {
-    const { idle, redline, peakTorque, inertia } = this.config;
+  step(dt, throttle, load, drivetrainTorque, roadSpeed) {
+    const { idle, redline, peakTorque, inertia } = INLINE_FOUR;
     const rpm = this.rpm;
     const idleAir = clamp(0.12 + (idle - rpm) / idle * 0.62, 0, 0.32);
     const airTarget = this.ignition ? idleAir + throttle * (1 - idleAir) : 0;
@@ -94,7 +82,8 @@ class Engine {
     const pulse = 1 + 0.12 * Math.cos(this.angle * this.cylinders.length / 2 - 1);
     const previousOmega = this.omega;
     // Net torque divided by inertia gives angular acceleration in rad/s².
-    this.omega = Math.max(0, this.omega + dt * (starter + generated * pulse - friction - brake) / inertia);
+    const netTorque = starter + generated * pulse - friction - brake - drivetrainTorque;
+    this.omega = Math.max(0, this.omega + dt * netTorque / inertia);
     const advance = dt * (previousOmega + this.omega) / 2;
     for (const cylinder of this.cylinders) {
       cylinder.flash = Math.max(0, cylinder.flash - dt);
@@ -104,6 +93,12 @@ class Engine {
     this.angle = (this.angle + advance) % CYCLE;
     this.combustion = firing ? this.air : 0;
     this.torque += (Math.max(0, generated - friction) - this.torque) * (1 - Math.exp(-dt / 0.11));
+
+    // The thermostat gradually opens above 86 °C. Road speed increases radiator airflow.
+    const heat = (firing ? 0.9 + 2.8 * generated / peakTorque : 0) + 0.55 * rpm / redline;
+    const passiveCooling = 0.003 * (this.temperature - AMBIENT_TEMPERATURE);
+    const radiatorCooling = Math.max(0, this.temperature - 86) * (0.12 + 0.006 * roadSpeed);
+    this.temperature = Math.max(AMBIENT_TEMPERATURE, this.temperature + dt * (heat - passiveCooling - radiatorCooling));
   }
 
   stall() {

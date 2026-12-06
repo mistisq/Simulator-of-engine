@@ -15,8 +15,8 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 0; background: var(--bg); color: var(--text); }
-button, select, input { font: inherit; }
-button, select { cursor: pointer; }
+button, input { font: inherit; }
+button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 
 .dashboard { max-width: 1248px; margin: 0 auto; padding: clamp(18px, 4vw, 48px); }
@@ -60,13 +60,23 @@ canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%
 .tach-scale { position: absolute; inset: auto 12% 0; display: flex; justify-content: space-between; font-family: ui-monospace, monospace; }
 .metrics { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-top: 1px solid var(--line); }
 .metrics div { padding: 10px 18px 12px; }
-.metrics div + div { border-left: 1px solid var(--line); }
-.metrics dt, .control-label, .slider label { color: var(--muted); font-size: .79rem; }
+.metrics div:nth-child(even) { border-left: 1px solid var(--line); }
+.metrics div:nth-child(n + 3) { border-top: 1px solid var(--line); }
+.metrics dt, .gearbox legend, .slider label { color: var(--muted); font-size: .79rem; }
 .metrics dd { margin: 3px 0 0; font: 600 1.2rem ui-monospace, monospace; }
 small { font-weight: 500; }
+#temperature[data-hot] { color: var(--exhaust); }
 
 .control-body { display: grid; gap: 8px; padding: 15px 18px 18px; }
-select { width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid #465050; border-radius: 7px; background: #212626; color: var(--text); }
+.gearbox { min-width: 0; border: 0; padding: 0; margin: 0; }
+.gearbox legend { padding: 0; margin-bottom: 6px; }
+.gear-options { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.gear-options label { position: relative; cursor: pointer; }
+.gear-options input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.gear-options span { display: grid; min-height: 44px; place-items: center; border: 1px solid #465050; border-radius: 6px; background: #212626; font: 600 .85rem ui-monospace, monospace; }
+.gear-options label:hover span { background: #303737; }
+.gear-options input:checked + span { border-color: var(--accent); background: #313d22; color: var(--accent); }
+.gear-options input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .slider { display: grid; grid-template-columns: 1fr auto; align-items: center; margin-top: 5px; }
 .slider output { color: var(--accent); font: .82rem ui-monospace, monospace; }
 input[type="range"] { grid-column: 1 / -1; margin: 0; width: 100%; min-height: 40px; accent-color: var(--accent); cursor: pointer; }

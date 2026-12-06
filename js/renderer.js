@@ -29,13 +29,9 @@ class EngineRenderer {
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
 
-    const v8 = Boolean(engine.config.banks);
-    const count = engine.cylinders.length;
-    const compact = v8 ? width < 685 : count === 6 && width < 480;
-    const spacing = v8 ? 246 : 105;
-    const columns = (v8 ? 4 : count) / (compact ? 2 : 1);
-    const designWidth = spacing * columns + 30;
-    const designHeight = compact ? (v8 ? 338 : 430) : 238;
+    const spacing = 105;
+    const designWidth = spacing * engine.cylinders.length + 30;
+    const designHeight = 238;
     const scale = Math.min(width / designWidth, height / designHeight, 1.35);
 
     ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
@@ -43,17 +39,13 @@ class EngineRenderer {
     ctx.translate((width - designWidth * scale) / 2, (height - designHeight * scale) / 2);
     ctx.scale(scale, scale);
 
-    const rows = compact ? 2 : 1;
-    for (let row = 0; row < rows; row++) {
-      const y = v8 ? (compact ? 125 + row * 161 : 152) : 175 + row * 212;
-      this.drawRow(engine, row, y, columns, spacing, v8);
-    }
+    this.drawRow(engine, 175, spacing);
   }
 
-  drawRow(engine, row, y, columns, spacing, v8) {
+  drawRow(engine, y, spacing) {
     const { ctx } = this;
     const start = 15 + spacing / 2;
-    const end = start + (columns - 1) * spacing;
+    const end = start + (engine.cylinders.length - 1) * spacing;
     ctx.strokeStyle = '#343d40';
     ctx.lineWidth = 16;
     ctx.lineCap = 'round';
@@ -65,28 +57,14 @@ class EngineRenderer {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    for (let column = 0; column < columns; column++) {
-      const station = row * columns + column;
+    for (const [column, cylinder] of engine.cylinders.entries()) {
       const x = start + column * spacing;
-      const number = v8 ? engine.config.banks[0][station] : station + 1;
-      const cylinder = engine.cylinders[number - 1];
       const phase = engine.cyclePhase(cylinder);
-      const bankAngle = v8 ? Math.PI / 4 : 0;
 
       ctx.save();
       ctx.translate(x, y);
-      if (v8) ctx.scale(0.83, 0.83);
-      ctx.save();
-      ctx.rotate(-bankAngle);
       this.drawCrank(phase);
       this.drawCylinder(cylinder, phase, engine.state === 'running');
-      ctx.restore();
-      if (v8) {
-        const otherNumber = engine.config.banks[1][station];
-        const other = engine.cylinders[otherNumber - 1];
-        ctx.rotate(bankAngle);
-        this.drawCylinder(other, engine.cyclePhase(other), engine.state === 'running');
-      }
       ctx.restore();
     }
   }
