@@ -15,6 +15,8 @@ const AIR_DENSITY = 1.225; // kg/m³
 const WHEEL_RADIUS = 0.31; // m
 const VEHICLE_MASS = 1320; // kg
 const MAX_BRAKE_FORCE = VEHICLE_MASS * 8; // N
+const BURNOUT_DURATION = 0.85; // s
+const SMOKE_LIFETIME = 1.65; // s
 
 class Gearbox {
   gear = 0;
@@ -22,6 +24,12 @@ class Gearbox {
   distance = 0; // m
   engagement = 0;
   shiftTime = 0;
+  wheelSlip = 0;
+  spinDistance = 0;
+  burnoutAge = SMOKE_LIFETIME;
+  burnoutActive = false;
+  smokeEmittedUntil = 0;
+  launchArmed = true;
 
   constructor(transmission = TRANSMISSIONS.inline4, aero = VEHICLE_AERODYNAMICS.inline4) {
     this.transmission = transmission;
@@ -39,14 +47,41 @@ class Gearbox {
     this.shiftTime = gear ? this.transmission.shiftTime : 0;
   }
 
+  updateLaunch(dt, engine, throttle, brake) {
+    const fullThrottle = throttle >= 0.995;
+    const canSpin = this.gear === 1 && !this.shiftTime && engine.state === 'running' &&
+      fullThrottle && brake === 0;
+    this.burnoutAge = Math.min(SMOKE_LIFETIME, this.burnoutAge + dt);
+    if (this.speed < 0.15 && (!fullThrottle || brake > 0 || !this.gear)) this.launchArmed = true;
+    if (canSpin && this.launchArmed && this.speed < 0.15 && engine.rpm >= engine.config.idle * 1.08) {
+      this.launchArmed = false;
+      this.burnoutActive = true;
+      this.burnoutAge = 0;
+      this.smokeEmittedUntil = 0;
+    }
+
+    this.burnoutActive = this.burnoutActive && canSpin &&
+      this.burnoutAge < BURNOUT_DURATION && this.speed < 7;
+    const ramp = clamp(this.burnoutAge / 0.1, 0, 1);
+    const fade = clamp((BURNOUT_DURATION - this.burnoutAge) / 0.25, 0, 1);
+    this.wheelSlip = this.burnoutActive ? ramp * fade : 0;
+    if (this.burnoutActive) this.smokeEmittedUntil = this.burnoutAge;
+    this.spinDistance += this.wheelSlip * 5 * dt;
+  }
+
   step(dt, engine, engineTorque, throttle, brake) {
     const ratio = this.ratio * this.transmission.finalDrive;
     const roadLoad = 155 + this.aeroDrag + brake * MAX_BRAKE_FORCE;
     const gearing = ratio / WHEEL_RADIUS;
-    const shaftSpeed = this.speed * gearing;
-    const shaftRpm = shaftSpeed * RPM_PER_RADIAN;
+
     const { idle, redline, peakTorque, inertia } = engine.config;
     this.shiftTime = Math.max(0, this.shiftTime - dt);
+    this.updateLaunch(dt, engine, throttle, brake);
+    const gripGearing = gearing * (1 - this.wheelSlip * 0.32);
+    const roadShaftSpeed = this.speed * gearing;
+    const spinShaftSpeed = Math.min(engine.omega, (this.speed + this.wheelSlip * 5) * gearing);
+    const shaftSpeed = Math.max(roadShaftSpeed, spinShaftSpeed);
+    const shaftRpm = shaftSpeed * RPM_PER_RADIAN;
     let clutchTorque = 0;
 
     if (ratio && !this.shiftTime && engine.state === 'running' && shaftRpm <= redline) {
@@ -60,14 +95,14 @@ class Gearbox {
       // The clutch slips if that torque exceeds its current capacity.
       const slip = engine.omega - shaftSpeed;
       const syncTorque = (slip / dt + engineTorque / inertia + roadLoad * gearing / VEHICLE_MASS) /
-        (1 / inertia + gearing ** 2 / VEHICLE_MASS);
+        (1 / inertia + gearing * gripGearing / VEHICLE_MASS);
       const capacity = peakTorque * (1.5 + engine.tuning.targetBoost / 135) * this.engagement;
       clutchTorque = clamp(syncTorque, -capacity, brake > 0 ? 0 : capacity);
     } else {
       this.engagement = 0;
     }
 
-    const nextSpeed = Math.max(0, this.speed + dt * (clutchTorque * gearing - roadLoad) / VEHICLE_MASS);
+    const nextSpeed = Math.max(0, this.speed + dt * (clutchTorque * gripGearing - roadLoad) / VEHICLE_MASS);
     this.distance += dt * (this.speed + nextSpeed) / 2;
     this.speed = nextSpeed;
     return clutchTorque;
