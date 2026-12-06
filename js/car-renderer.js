@@ -36,17 +36,26 @@ class CarRenderer {
     this.ctx = canvas.getContext('2d');
   }
 
-  draw(gearbox, brake, design, playbackRate) {
+  draw(gearbox, brake, design, playbackRate, now) {
     const { canvas, ctx } = this;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(canvas.clientWidth * ratio);
     const height = Math.round(canvas.clientHeight * ratio);
     if (!width || !height) return;
     const braking = brake > 0;
+    const travel = gearbox.distance * 9;
+    const targetLead = Math.min(travel, gearbox.speed * 4, 58);
+    const dt = Math.min((now - (this.lastFrame ?? now)) / 1000, 0.05);
+    this.lastFrame = now;
+    const previousLead = this.gearbox === gearbox ? this.lead : targetLead;
+    const easedLead = previousLead + (targetLead - previousLead) * (1 - Math.exp(-dt / 0.26));
+    const lead = Math.abs(easedLead - targetLead) < 0.05 ? targetLead : easedLead;
+    this.gearbox = gearbox;
     if (canvas.width === width && canvas.height === height &&
       this.distance === gearbox.distance && this.braking === braking &&
-      this.design === design && this.playbackRate === playbackRate) return;
+      this.design === design && this.playbackRate === playbackRate && this.lead === lead) return;
     this.distance = gearbox.distance;
+    this.lead = lead;
     this.braking = braking;
     this.design = design;
     this.playbackRate = playbackRate;
@@ -60,13 +69,11 @@ class CarRenderer {
     const designHeight = height / scale;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const roadY = designHeight / 2 + 61;
-    const travel = gearbox.distance * 9;
-    const lead = Math.min(travel, gearbox.speed * 5.5, 86);
     const cameraTravel = travel - lead;
     this.drawLandscape(designWidth, designHeight, roadY, cameraTravel);
     this.drawRoad(designWidth, designHeight, roadY, cameraTravel);
 
-    ctx.translate(designWidth / 2 - 43 + lead, roadY);
+    ctx.translate(designWidth / 2 - 29 + lead, roadY);
     this.drawCar(gearbox, design, braking, playbackRate);
   }
 
@@ -75,19 +82,19 @@ class CarRenderer {
     const horizon = roadY - 54;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, '#2b2436');
-    sky.addColorStop(0.6, '#725362');
-    sky.addColorStop(1, '#c08a70');
+    sky.addColorStop(0.6, '#624955');
+    sky.addColorStop(1, '#a97465');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, width, height);
 
     const sunX = width * 0.72;
     const sunY = horizon - 123;
     const glow = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, 112);
-    glow.addColorStop(0, '#e4ab8175');
+    glow.addColorStop(0, '#e4ab8150');
     glow.addColorStop(1, '#e4ab8100');
     ctx.fillStyle = glow;
     ctx.fillRect(sunX - 112, sunY - 112, 224, 224);
-    ctx.fillStyle = '#f0cba0';
+    ctx.fillStyle = '#dfb995';
     ctx.beginPath();
     ctx.arc(sunX, sunY, 27, 0, TAU);
     ctx.fill();
@@ -153,7 +160,7 @@ class CarRenderer {
     ctx.fillRect(0, y - 10, width, height - y + 10);
     ctx.fillStyle = '#b59077';
     ctx.fillRect(0, y - 9, width, 1.5);
-    ctx.fillStyle = '#c5a18b8c';
+    ctx.fillStyle = '#c5a18b60';
     for (let x = -(travel % 86); x < width; x += 86) {
       ctx.fillRect(x, y + 37, 41, 2);
       ctx.fillRect(x + 51, y - 20, 2, 8);
@@ -218,7 +225,7 @@ class CarRenderer {
     const radius = design.wheel;
     const rotation = (gearbox.distance / WHEEL_RADIUS) % TAU;
     // Fade the spokes before frame-rate aliasing makes them look like they reverse.
-    const blur = clamp((gearbox.speed * playbackRate - 4) / 8, 0, 1);
+    const blur = clamp((gearbox.speed * playbackRate - 3) / 6, 0, 1);
     for (const x of [design.rear, design.front]) {
       ctx.save();
       ctx.translate(x, -radius);
