@@ -25,9 +25,9 @@ class EngineRenderer {
     const ctx = piston.getContext('2d');
     ctx.scale(3, 3);
     const metal = ctx.createLinearGradient(0, 0, 52, 0);
-    metal.addColorStop(0, '#667674');
-    metal.addColorStop(0.43, '#b3c2bb');
-    metal.addColorStop(1, '#677774');
+    metal.addColorStop(0, '#8d7868');
+    metal.addColorStop(0.43, '#dfc8a8');
+    metal.addColorStop(1, '#79695b');
     ctx.fillStyle = metal;
     ctx.fillRect(0, 0, 52, 22);
     ctx.fillStyle = '#323d3d';
@@ -65,63 +65,88 @@ class EngineRenderer {
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
 
-    const { banks } = engine.config;
-    const stations = banks ? banks[0].length : engine.cylinders.length;
-    const spacing = banks ? 230 : 105;
-    const compact = banks ? width < spacing * stations + 30 : stations === 6 && width < 480;
+    const v8 = Boolean(engine.config.banks);
+    const spacing = 105;
+    const compact = engine.cylinders.length === 6 && width < 480;
     const rows = compact ? 2 : 1;
-    const columns = stations / rows;
-    const designWidth = spacing * columns + 30;
-    const designHeight = compact ? (banks ? 338 : 430) : 238;
-    const scale = Math.min(width / designWidth, height / designHeight, 1.35);
+    const columns = engine.cylinders.length / rows;
+    const designWidth = v8 ? 585 : spacing * columns + 30;
+    const designHeight = v8 ? 335 : compact ? 430 : 238;
+    const scale = Math.min(width / designWidth, height / designHeight, 1.45);
 
     ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
     ctx.clearRect(0, 0, width, height);
     ctx.translate((width - designWidth * scale) / 2, (height - designHeight * scale) / 2);
     ctx.scale(scale, scale);
 
+    if (v8) {
+      this.drawV8(engine, active, slowMotion);
+      return;
+    }
     for (let row = 0; row < rows; row++) {
-      const y = banks ? (compact ? 125 + row * 161 : 152) : 175 + row * 212;
-      this.drawRow(engine, row * columns, columns, spacing, y, active, slowMotion);
+      this.drawInline(engine, row * columns, columns, spacing, 175 + row * 212, active, slowMotion);
     }
   }
 
-  drawRow(engine, offset, columns, spacing, y, active, slowMotion) {
+  rail(x1, y1, x2, y2, width, base, highlight) {
     const { ctx } = this;
-    const { banks } = engine.config;
-    const start = 15 + spacing / 2;
-    const end = start + (columns - 1) * spacing;
-    ctx.strokeStyle = '#343d40';
-    ctx.lineWidth = 16;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(start - 38, y);
-    ctx.lineTo(end + 38, y);
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = base;
+    ctx.lineWidth = width;
     ctx.stroke();
-    ctx.strokeStyle = '#667779';
+    ctx.strokeStyle = highlight;
     ctx.lineWidth = 2;
     ctx.stroke();
+  }
 
+  drawInline(engine, offset, columns, spacing, y, active, slowMotion) {
+    const { ctx } = this;
+    const start = 15 + spacing / 2;
+    const end = start + (columns - 1) * spacing;
+    this.rail(start - 38, y, end + 38, y, 16, '#49403b', '#8c7765');
+    this.rail(start - 31, y - 130, end + 31, y - 130, 20, '#463632', '#806253');
     for (let column = 0; column < columns; column++) {
-      const station = offset + column;
-      const number = banks ? banks[0][station] : station + 1;
-      const cylinder = engine.cylinders[number - 1];
+      const cylinder = engine.cylinders[offset + column];
       const phase = engine.cyclePhase(cylinder);
-
       ctx.save();
       ctx.translate(start + column * spacing, y);
-      if (banks) {
-        ctx.scale(0.83, 0.83);
-        ctx.rotate(-Math.PI / 4);
-      }
       this.drawCrank(phase);
       this.drawCylinder(cylinder, phase, active, slowMotion);
-      if (banks) {
-        const other = engine.cylinders[banks[1][station] - 1];
-        // Both connecting rods meet the same crankpin in this simplified projection.
-        ctx.rotate(Math.PI / 2);
-        this.drawCylinder(other, engine.cyclePhase(other), active, slowMotion);
-      }
+      ctx.restore();
+    }
+  }
+
+  drawV8(engine, active, slowMotion) {
+    const { ctx } = this;
+    const [left, right] = engine.config.banks;
+    const startX = 154;
+    const startY = 289;
+    const run = 96;
+    const rise = -47;
+    const endX = startX + 3 * run;
+    const endY = startY + 3 * rise;
+    const bankAngle = Math.PI / 4;
+
+    // Offset each shared crankpin along the projected length of the same crankshaft.
+    this.rail(startX - 48, startY + 23, endX + 53, endY - 26, 21, '#54443b', '#ab8b6d');
+    this.rail(startX - 78, startY - 76, endX - 78, endY - 76, 29, '#584039', '#966e56');
+    this.rail(startX + 78, startY - 76, endX + 78, endY - 76, 29, '#584039', '#966e56');
+
+    for (let station = left.length - 1; station >= 0; station--) {
+      const first = engine.cylinders[left[station] - 1];
+      const second = engine.cylinders[right[station] - 1];
+      const phase = engine.cyclePhase(first);
+      ctx.save();
+      ctx.translate(startX + station * run, startY + station * rise);
+      ctx.scale(0.84, 0.82);
+      ctx.rotate(-bankAngle);
+      this.drawCrank(phase);
+      this.drawCylinder(first, phase, active, slowMotion);
+      ctx.rotate(2 * bankAngle);
+      this.drawCylinder(second, engine.cyclePhase(second), active, slowMotion);
       ctx.restore();
     }
   }
@@ -139,11 +164,12 @@ class EngineRenderer {
 
   drawCrank(phase) {
     const { ctx } = this;
-    this.circle(0, 0, 34, '#1e2527', '#465356');
+    this.circle(0, 0, 34, '#2e2826', '#69584c');
     ctx.save();
     ctx.rotate(-phase);
-    ctx.fillStyle = '#526266';
-    ctx.fillRect(-9, -27, 18, 53);
+    ctx.fillStyle = '#766454';
+    ctx.fillRect(-8, -27, 16, 49);
+    this.circle(0, 17, 13, '#574840', '#9b806d');
     this.circle(0, 0, 7, '#222a2b', '#a2b1ae');
     ctx.restore();
   }
@@ -157,9 +183,9 @@ class EngineRenderer {
     const color = active ? this.strokeColors[stroke] : '#808c89';
     const flash = active && phase < Math.PI / 2 ? cylinder.flash / IGNITION_FLASH_SECONDS : 0;
 
-    ctx.fillStyle = '#161c1e';
+    ctx.fillStyle = '#211d1d';
     ctx.fillRect(-30, -122, 60, 101);
-    ctx.strokeStyle = '#607072';
+    ctx.strokeStyle = '#93796b';
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(-30, -21);
@@ -174,25 +200,34 @@ class EngineRenderer {
     ctx.globalAlpha = 1;
 
     ctx.lineWidth = 11;
-    ctx.strokeStyle = '#859597';
+    ctx.strokeStyle = '#b2a08a';
     ctx.beginPath();
     ctx.moveTo(pinX, pinY);
     ctx.lineTo(0, pistonY);
     ctx.stroke();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = '#485658';
+    ctx.strokeStyle = '#706154';
     ctx.stroke();
     this.circle(pinX, pinY, 8, '#354143', '#a0acaa');
     ctx.drawImage(this.piston, -26, pistonY - 10, 52, 22);
 
-    ctx.fillStyle = '#263032';
+    ctx.fillStyle = '#4b3730';
     ctx.fillRect(-34, -134, 68, 12);
     ctx.fillStyle = color;
     ctx.fillRect(-16, -128, 32, 4);
 
+    // Intake and exhaust valves lift during their respective strokes.
+    for (const valve of [1, 2]) {
+      const lift = active && stroke === valve ? 5 * Math.sin(phase % Math.PI) : 0;
+      const x = valve === 1 ? 17 : -17;
+      ctx.fillStyle = this.strokeColors[valve];
+      ctx.fillRect(x - 1, -123, 2, 5 + lift);
+      ctx.fillRect(x - 5, -118 + lift, 10, 2);
+    }
+
     ctx.font = '700 14px ui-monospace, monospace';
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#e3ebe7';
+    ctx.fillStyle = '#f3e5d5';
     ctx.fillText(String(cylinder.number), 0, -144);
     if (slowMotion && active) {
       ctx.font = '600 11px system-ui, sans-serif';

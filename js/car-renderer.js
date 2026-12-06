@@ -59,10 +59,29 @@ class CarRenderer {
     const lead = Math.min(travel, gearbox.speed * 6, 88 * carScale);
     const cameraTravel = travel - lead;
     const sky = ctx.createLinearGradient(0, 0, 0, 300);
-    sky.addColorStop(0, '#172129');
-    sky.addColorStop(1, '#48595b');
+    sky.addColorStop(0, '#312338');
+    sky.addColorStop(0.55, '#87566a');
+    sky.addColorStop(1, '#e1a174');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 720, 300);
+
+    const glow = ctx.createRadialGradient(452, 153, 11, 452, 153, 88);
+    glow.addColorStop(0, '#ffda9c77');
+    glow.addColorStop(1, '#ffba7600');
+    ctx.fillStyle = glow;
+    ctx.fillRect(364, 65, 176, 176);
+    ctx.fillStyle = '#ffdba3';
+    ctx.beginPath();
+    ctx.arc(452, 153, 30, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#ffddb532';
+    ctx.lineWidth = 2;
+    for (const [x, y, w] of [[94, 100, 159], [222, 170, 131], [498, 90, 143], [547, 184, 109]]) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + w, y);
+      ctx.stroke();
+    }
 
     const hills = (base, rise, color, rate) => {
       const offset = (cameraTravel * rate / 9) % 240;
@@ -76,13 +95,24 @@ class CarRenderer {
       ctx.lineTo(-240, 320);
       ctx.fill();
     };
-    hills(246, 60, '#303d43', 0.6);
-    hills(278, 44, '#273738', 1.6);
-    ctx.fillStyle = '#283032';
+    hills(239, 46, '#795368', 0.38);
+    hills(262, 44, '#554256', 0.8);
+    hills(290, 33, '#3c3b3e', 1.6);
+    const treeOffset = (cameraTravel * 0.6) % 240;
+    ctx.fillStyle = '#323433';
+    for (let x = -60 - treeOffset; x < 760; x += 60) {
+      const height = [27, 46, 34, 55][Math.round((x + 60 + treeOffset) / 60) % 4];
+      ctx.beginPath();
+      ctx.moveTo(x, 293 - height);
+      ctx.lineTo(x + 13, 290);
+      ctx.lineTo(x - 13, 290);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#383033';
     ctx.fillRect(0, 292, 720, 148);
-    ctx.fillStyle = '#67706c';
+    ctx.fillStyle = '#836c63';
     ctx.fillRect(0, 301, 720, 2);
-    ctx.fillStyle = '#929487';
+    ctx.fillStyle = '#b79a78';
     const roadOffset = cameraTravel % 100;
     for (let x = -100 - roadOffset; x < 720; x += 100) ctx.fillRect(x, 361, 56, 4);
 
@@ -108,8 +138,8 @@ class CarRenderer {
     ctx.restore();
 
     const glass = ctx.createLinearGradient(0, -99, 0, -64);
-    glass.addColorStop(0, '#56717d');
-    glass.addColorStop(1, '#253643');
+    glass.addColorStop(0, '#947c87');
+    glass.addColorStop(1, '#362c3c');
     ctx.fillStyle = glass;
     ctx.fill(design.glass);
     ctx.strokeStyle = 'rgb(233 242 236 / 28%)';
