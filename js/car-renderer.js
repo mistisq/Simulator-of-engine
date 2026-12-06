@@ -27,14 +27,14 @@ const CAR_DESIGNS = {
     rear: -106, front: 110, mirror: [27, -70, 14, 6], wheel: 23, spokes: 6,
   },
   v8: {
-    name: 'Muscle coupe', paint: ['#eab08e', '#ab593d', '#623328'], trim: '#e8be94',
-    body: 'M-188 -34 L-190 -44 L-184 -51 L-184 -66 L-192 -69 L-190 -74 L-155 -75 Q-120 -84 -99 -102 Q-83 -113 -52 -113 H-27 Q4 -112 29 -94 L61 -72 L94 -72 L110 -82 L145 -82 L158 -74 L174 -74 L185 -64 L185 -34 L172 -24 H-166 Q-181 -26 -188 -34 Z',
-    glass: 'M-144 -77 Q-119 -85 -95 -103 Q-84 -108 -69 -108 L-55 -108 L-62 -77 Z M-51 -77 L-43 -108 H-27 Q1 -107 24 -89 L39 -77 Z',
-    panels: 'M-60 -76 Q-65 -63 -63 -46 L-56 -32 Q-6 -28 49 -33 L66 -57 L58 -71 M-175 -68 Q-128 -68 -83 -64 Q-29 -58 68 -64 H163 M71 -68 L104 -73 L145 -73',
-    trimLine: 'M-43 -62 H-26 M-61 -30 H67 M-142 -57 L-149 -55 M135 -58 H148',
-    lights: ['M170 -65 Q184 -67 187 -57 Q186 -48 177 -49 Q170 -50 170 -57 Z', 'M-184 -63 H-174 V-51 H-184 Z'],
-    fascia: 'M181 -65 L194 -62 L197 -57 V-39 L185 -35 L176 -40 L177 -54 Z',
-    rear: -117, front: 119, mirror: [35, -77, 12, 7], wheel: 25, spokes: 5,
+    name: 'V8 fastback', paint: ['#bc877a', '#7b454d', '#3e262f'], trim: '#d4ae8c',
+    body: 'M-177 -49 Q-179 -58 -170 -62 L-149 -66 C-118 -72 -98 -93 -65 -102 Q-44 -108 -21 -106 C8 -105 26 -95 49 -81 L70 -69 Q110 -70 144 -62 Q168 -56 178 -47 L181 -37 Q181 -29 172 -26 L151 -23 H-150 L-169 -30 Q-177 -35 -177 -49 Z',
+    glass: 'M-132 -71 C-101 -79 -86 -94 -57 -100 L-49 -101 L-53 -73 Z M-44 -73 L-40 -102 C-8 -103 14 -94 37 -80 L49 -72 Z',
+    panels: 'M-52 -73 Q-56 -59 -55 -46 Q-53 -37 -43 -34 H38 Q51 -35 57 -46 L62 -66 M-161 -61 Q-117 -61 -78 -63 Q-4 -56 67 -63 Q114 -65 151 -55',
+    trimLine: 'M-35 -65 H-25 M-66 -28 H70 M87 -60 L137 -55',
+    intake: 'M69 -53 Q76 -54 88 -50 L80 -41 L72 -41 Q69 -46 69 -53 Z',
+    lights: ['M144 -56 Q158 -56 172 -49 L170 -45 Q153 -48 144 -52 Z', 'M-175 -53 Q-166 -56 -151 -55 L-155 -50 L-175 -49 Z'],
+    rear: -112, front: 112, mirror: [42, -74, 12, 6], wheel: 24, spokes: 6,
   },
 };
 
@@ -44,7 +44,7 @@ for (const design of Object.values(CAR_DESIGNS)) {
   design.panels = new Path2D(design.panels);
   design.trimLine = new Path2D(design.trimLine);
   design.lights = design.lights.map((path) => new Path2D(path));
-  if (design.fascia) design.fascia = new Path2D(design.fascia);
+  if (design.intake) design.intake = new Path2D(design.intake);
 }
 
 class CarRenderer {
@@ -292,7 +292,13 @@ class CarRenderer {
     ctx.fill();
     ctx.restore();
 
-    if (design.fascia) this.drawFascia(design.fascia);
+    if (design.intake) {
+      ctx.fillStyle = '#372a34';
+      ctx.fill(design.intake);
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#b08a7860';
+      ctx.stroke(design.intake);
+    }
     this.drawMirror(design);
 
     const radius = design.wheel;
@@ -325,27 +331,6 @@ class CarRenderer {
     ctx.lineWidth = 1;
     ctx.stroke(taillamp);
     ctx.stroke(headlamp);
-  }
-
-  drawFascia(fascia) {
-    const { ctx } = this;
-    ctx.fillStyle = '#252126';
-    ctx.strokeStyle = '#d2ad8b';
-    ctx.lineWidth = 1.5;
-    ctx.fill(fascia);
-    ctx.stroke(fascia);
-    ctx.save();
-    ctx.clip(fascia);
-    ctx.fillStyle = '#9b7d6d';
-    for (let y = -61; y <= -39; y += 4) ctx.fillRect(180, y, 16, 1);
-    ctx.restore();
-    ctx.strokeStyle = '#debe9c';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(164, -36);
-    ctx.lineTo(189, -35);
-    ctx.lineTo(197, -39);
-    ctx.stroke();
   }
 
   drawMirror(design) {
