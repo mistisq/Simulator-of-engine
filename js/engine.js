@@ -20,6 +20,7 @@ const ENGINE_CONFIGS = {
     name: '90° cross-plane V8', firingOrder: [1, 8, 7, 2, 6, 5, 4, 3], idle: 700, redline: 6500,
     inertia: 0.43, peakTorque: 540, torqueRipple: 0.06,
     banks: [[1, 3, 5, 7], [2, 4, 6, 8]],
+    eightSpeed: true,
   },
 };
 const AMBIENT_TEMPERATURE = 22;

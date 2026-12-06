@@ -31,6 +31,7 @@
   const renderer = new EngineRenderer(canvas);
   const carRenderer = new CarRenderer(carCanvas);
   const gearSelector = byId('gearbox');
+  const gearInputs = gearSelector.querySelectorAll('input');
   const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   const gaugeMax = 8000;
   const statusLabels = {
@@ -71,8 +72,14 @@
     const config = ENGINE_CONFIGS[configuration.value];
     engine = new Engine(config);
     engine.tuning = tuning;
-    gearbox = new Gearbox();
-    gearSelector.querySelector('input[value="0"]').checked = true;
+    gearbox = new Gearbox(config.eightSpeed ? EIGHT_SPEED : FIVE_SPEED);
+    gearInputs[0].checked = true;
+    gearSelector.dataset.gears = gearbox.gearCount;
+    for (const input of gearInputs) {
+      const unavailable = Number(input.value) > gearbox.gearCount;
+      input.disabled = unavailable;
+      input.parentElement.hidden = unavailable;
+    }
     limiterDisplay = 0;
     accumulator = 0;
     audio.silence();

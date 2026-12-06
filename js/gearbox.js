@@ -1,5 +1,5 @@
-const GEAR_RATIOS = [0, 3.54, 2.13, 1.36, 1.03, 0.81];
-const FINAL_DRIVE_RATIO = 3.9;
+const FIVE_SPEED = { ratios: [0, 3.54, 2.13, 1.36, 1.03, 0.81], finalDrive: 3.9 };
+const EIGHT_SPEED = { ratios: [0, 4.56, 2.97, 2.08, 1.69, 1.27, 1, 0.85, 0.65], finalDrive: 3.25 };
 const WHEEL_RADIUS = 0.31; // m
 const VEHICLE_MASS = 1320; // kg
 const MAX_BRAKE_FORCE = VEHICLE_MASS * 8; // N
@@ -11,15 +11,22 @@ class Gearbox {
   engagement = 0;
   shiftTime = 0;
 
+  constructor(transmission = FIVE_SPEED) {
+    this.transmission = transmission;
+  }
+
+  get gearCount() { return this.transmission.ratios.length - 1; }
+
   shift(gear) {
-    if (gear === this.gear) return;
+    if (!Number.isInteger(gear) || gear < 0 || gear > this.gearCount || gear === this.gear) return;
     this.gear = gear;
     this.engagement = 0;
     this.shiftTime = gear ? 0.18 : 0;
   }
 
   step(dt, engine, engineTorque, throttle, brake) {
-    const ratio = GEAR_RATIOS[this.gear] * FINAL_DRIVE_RATIO;
+    const { ratios, finalDrive } = this.transmission;
+    const ratio = ratios[this.gear] * finalDrive;
     const roadLoad = 155 + 0.41 * this.speed ** 2 + brake * MAX_BRAKE_FORCE;
     const gearing = ratio / WHEEL_RADIUS;
     const shaftSpeed = this.speed * gearing;

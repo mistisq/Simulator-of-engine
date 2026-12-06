@@ -1,24 +1,24 @@
 const CAR_DESIGNS = {
   inline3: {
-    name: 'City hatchback', paint: ['#aec3ad', '#708e7a', '#475e54'],
+    name: 'City hatchback', paint: ['#c2d4b8', '#7c9c81', '#445b50'], trim: '#d8ddbd',
     body: 'M-138 -28 L-143 -48 L-141 -69 L-116 -106 Q-110 -113 -81 -113 H3 Q25 -113 64 -75 L106 -67 Q132 -61 139 -44 L142 -28 Q135 -21 115 -20 H-125 Z',
     glass: 'M-127 -72 L-106 -103 H-56 V-72 Z M-48 -72 V-103 H1 Q19 -103 48 -72 Z',
     rear: -86, front: 86, tail: -135, nose: 121, door: -48, wheel: 21,
   },
   inline4: {
-    name: 'Sport sedan', paint: ['#d6ca9b', '#a49164', '#66583e'],
+    name: 'Sport sedan', paint: ['#e0d2a8', '#ac9769', '#695640'], trim: '#eddbac',
     body: 'M-153 -28 L-158 -49 L-141 -62 L-114 -66 Q-78 -105 -38 -105 H24 Q55 -104 83 -70 L134 -62 Q152 -57 158 -42 L160 -27 L149 -21 H-141 Z',
     glass: 'M-98 -70 Q-70 -97 -38 -97 H-16 V-70 Z M-8 -70 V-97 H24 Q47 -96 69 -70 Z',
     rear: -98, front: 101, tail: -150, nose: 139, door: -17, wheel: 22,
   },
   inline6: {
-    name: 'Grand tourer', paint: ['#a6b7cc', '#7688a5', '#505971'],
+    name: 'Grand tourer', paint: ['#b8c8d9', '#7d8faf', '#4c5872'], trim: '#c4ccdf',
     body: 'M-163 -28 L-165 -47 L-149 -59 L-122 -64 Q-96 -94 -50 -101 Q-13 -105 15 -88 L49 -68 L138 -63 Q161 -58 167 -42 L169 -27 L157 -21 H-150 Z',
     glass: 'M-110 -68 Q-77 -94 -42 -96 L-51 -68 Z M-43 -68 L-33 -96 Q3 -97 35 -68 Z',
     rear: -106, front: 110, tail: -158, nose: 149, door: -42, wheel: 23,
   },
   v8: {
-    name: 'Muscle coupe', paint: ['#e8b193', '#b77558', '#754838'],
+    name: 'Muscle coupe', paint: ['#eeb093', '#bd704f', '#763e31'], trim: '#ebbe9a',
     body: 'M-171 -28 L-173 -62 L-126 -65 L-91 -99 Q-81 -104 -55 -104 H-10 L45 -70 H85 L95 -77 H131 L149 -68 L169 -63 L176 -53 L178 -28 L164 -21 H-158 Z',
     glass: 'M-114 -71 L-87 -96 H-48 L-58 -71 Z M-49 -71 L-39 -96 H-11 L29 -71 Z',
     rear: -111, front: 113, tail: -169, nose: 156, door: -46, wheel: 24,
@@ -62,26 +62,101 @@ class CarRenderer {
     const roadY = designHeight / 2 + 61;
     const travel = gearbox.distance * 9;
     const lead = Math.min(travel, gearbox.speed * 5.5, 86);
-    this.drawRoad(designWidth, roadY, travel - lead);
+    const cameraTravel = travel - lead;
+    this.drawLandscape(designWidth, designHeight, roadY, cameraTravel);
+    this.drawRoad(designWidth, designHeight, roadY, cameraTravel);
 
     ctx.translate(designWidth / 2 - 43 + lead, roadY);
     this.drawCar(gearbox, design, braking, playbackRate);
   }
 
-  drawRoad(width, y, travel) {
+  drawLandscape(width, height, roadY, travel) {
     const { ctx } = this;
-    const road = ctx.createLinearGradient(0, y - 8, 0, y + 56);
-    road.addColorStop(0, '#5941393b');
-    road.addColorStop(0.25, '#1b1619bb');
-    road.addColorStop(1, '#20191d00');
+    const horizon = roadY - 54;
+    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+    sky.addColorStop(0, '#2b2436');
+    sky.addColorStop(0.6, '#725362');
+    sky.addColorStop(1, '#c08a70');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, height);
+
+    const sunX = width * 0.72;
+    const sunY = horizon - 123;
+    const glow = ctx.createRadialGradient(sunX, sunY, 20, sunX, sunY, 112);
+    glow.addColorStop(0, '#e4ab8175');
+    glow.addColorStop(1, '#e4ab8100');
+    ctx.fillStyle = glow;
+    ctx.fillRect(sunX - 112, sunY - 112, 224, 224);
+    ctx.fillStyle = '#f0cba0';
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 27, 0, TAU);
+    ctx.fill();
+
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#f2c3aa38';
+    for (const [x, y, length] of [[0.09, -163, 102], [0.27, -135, 66], [0.81, -171, 107], [0.54, -82, 113]]) {
+      ctx.beginPath();
+      ctx.moveTo(width * x, horizon + y);
+      ctx.lineTo(width * x + length, horizon + y);
+      ctx.stroke();
+    }
+
+    this.drawRidge(width, roadY - 48, travel * 0.07, 93, '#765567');
+    this.drawRidge(width, roadY - 28, travel * 0.16 + 152, 60, '#524553');
+    this.drawRidge(width, roadY - 11, travel * 0.31 + 68, 38, '#3d393b');
+    this.drawTrees(width, roadY - 12, travel * 0.5);
+  }
+
+  drawRidge(width, y, travel, rise, color) {
+    const { ctx } = this;
+    const period = 360;
+    const start = -(travel % period) - period;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(start, y);
+    for (let x = start; x < width; x += period) {
+      ctx.bezierCurveTo(x + 54, y + 4, x + 94, y - rise * 1.25, x + 160, y - rise);
+      ctx.bezierCurveTo(x + 237, y - rise * 0.92, x + 264, y + 7, x + period, y);
+    }
+    ctx.lineTo(width, y + 90);
+    ctx.lineTo(start, y + 90);
+    ctx.fill();
+  }
+
+  drawTrees(width, y, travel) {
+    const { ctx } = this;
+    const period = 280;
+    const start = -(travel % period) - period;
+    ctx.fillStyle = '#343633';
+    for (let x = start; x < width; x += period) {
+      for (const [offset, size] of [[12, 32], [38, 43], [59, 25], [171, 38], [202, 48]]) {
+        const t = x + offset;
+        ctx.fillRect(t - 1, y - size / 3, 2, size / 3);
+        ctx.beginPath();
+        ctx.moveTo(t, y - size);
+        ctx.lineTo(t + size * 0.23, y - size * 0.29);
+        ctx.lineTo(t - size * 0.23, y - size * 0.29);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
+
+  drawRoad(width, height, y, travel) {
+    const { ctx } = this;
+    const road = ctx.createLinearGradient(0, y - 10, 0, y + 72);
+    road.addColorStop(0, '#564446');
+    road.addColorStop(0.14, '#423539');
+    road.addColorStop(1, '#2a2329');
     ctx.fillStyle = road;
-    ctx.fillRect(0, y - 8, width, 64);
-    ctx.fillStyle = '#97765c90';
-    ctx.fillRect(0, y, width, 1.4);
-    ctx.fillStyle = '#98765b6c';
-    for (let x = -(travel % 72); x < width; x += 72) {
-      ctx.fillRect(x, y + 24, 31, 1.5);
-      ctx.fillRect(x + 43, y - 11, 3, 6);
+    ctx.fillRect(0, y - 10, width, height - y + 10);
+    ctx.fillStyle = '#b59077';
+    ctx.fillRect(0, y - 9, width, 1.5);
+    ctx.fillStyle = '#c5a18b8c';
+    for (let x = -(travel % 86); x < width; x += 86) {
+      ctx.fillRect(x, y + 37, 41, 2);
+      ctx.fillRect(x + 51, y - 20, 2, 8);
     }
   }
 
@@ -98,7 +173,7 @@ class CarRenderer {
     paint.addColorStop(1, design.paint[2]);
     ctx.fillStyle = paint;
     ctx.fill(design.body);
-    ctx.strokeStyle = '#f2d4ac92';
+    ctx.strokeStyle = '#f2d4acaa';
     ctx.lineWidth = 1.5;
     ctx.stroke(design.body);
 
@@ -106,6 +181,10 @@ class CarRenderer {
     ctx.clip(design.body);
     ctx.fillStyle = '#f6ddb330';
     ctx.fillRect(-180, -66, 360, 3);
+    ctx.globalAlpha = 0.62;
+    ctx.fillStyle = design.trim;
+    ctx.fillRect(-180, -32, 360, 1.7);
+    ctx.globalAlpha = 1;
     ctx.fillStyle = '#24191e55';
     ctx.fillRect(-180, -34, 360, 12);
     ctx.strokeStyle = '#3b2d327f';
@@ -127,6 +206,14 @@ class CarRenderer {
     ctx.stroke(design.glass);
     ctx.fillStyle = '#30272c';
     ctx.fillRect(design.door + 7, -60, 12, 2.5);
+    ctx.fillStyle = design.trim;
+    ctx.beginPath();
+    ctx.roundRect(design.front - 46, -73, 13, 6, 2);
+    ctx.fill();
+    ctx.fillStyle = '#292328';
+    ctx.fillRect(design.nose - 8, -38, 19, 4);
+    ctx.fillStyle = '#b7a18d';
+    ctx.fillRect(design.tail + 2, -28, 11, 2);
 
     const radius = design.wheel;
     const rotation = (gearbox.distance / WHEEL_RADIUS) % TAU;
@@ -135,6 +222,11 @@ class CarRenderer {
     for (const x of [design.rear, design.front]) {
       ctx.save();
       ctx.translate(x, -radius);
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 3, Math.PI, TAU);
+      ctx.strokeStyle = '#2d2227';
+      ctx.lineWidth = 3;
+      ctx.stroke();
       this.drawWheel(radius, rotation, blur);
       ctx.restore();
     }
