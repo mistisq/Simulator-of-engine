@@ -16,7 +16,8 @@ const WHEEL_RADIUS = 0.31; // m
 const VEHICLE_MASS = 1320; // kg
 const MAX_BRAKE_FORCE = VEHICLE_MASS * 8; // N
 const BURNOUT_DURATION = 0.85; // s
-const SMOKE_LIFETIME = 1.65; // s
+const SMOKE_PUFF_LIFETIME = 1.25; // s
+const SMOKE_LIFETIME = BURNOUT_DURATION + SMOKE_PUFF_LIFETIME;
 
 class Gearbox {
   gear = 0;
