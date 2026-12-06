@@ -32,6 +32,8 @@
   const carRenderer = new CarRenderer(carCanvas);
   const gearSelector = byId('gearbox');
   const gearInputs = gearSelector.querySelectorAll('input');
+  const gearboxLabel = byId('gearbox-label');
+  const gearRatio = byId('gear-ratio');
   const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   const gaugeMax = 8000;
   const statusLabels = {
@@ -72,9 +74,11 @@
     const config = ENGINE_CONFIGS[configuration.value];
     engine = new Engine(config);
     engine.tuning = tuning;
-    gearbox = new Gearbox(config.eightSpeed ? EIGHT_SPEED : FIVE_SPEED);
+    gearbox = new Gearbox(TRANSMISSIONS[configuration.value]);
     gearInputs[0].checked = true;
     gearSelector.dataset.gears = gearbox.gearCount;
+    gearboxLabel.textContent = gearbox.gearCount + '-speed gearbox';
+    updateGearRatio();
     for (const input of gearInputs) {
       const unavailable = Number(input.value) > gearbox.gearCount;
       input.disabled = unavailable;
@@ -171,7 +175,17 @@
     slowMotion = !slowMotion;
     slowButton.setAttribute('aria-pressed', String(slowMotion));
   });
-  gearSelector.addEventListener('change', (event) => gearbox.shift(Number(event.target.value)));
+  function updateGearRatio() {
+    const drive = gearbox.transmission.finalDrive.toFixed(2);
+    gearRatio.textContent = gearbox.gear
+      ? 'Ratio ' + gearbox.ratio.toFixed(2) + ' · Final drive ' + drive
+      : 'Neutral · Final drive ' + drive;
+  }
+
+  gearSelector.addEventListener('change', (event) => {
+    gearbox.shift(Number(event.target.value));
+    updateGearRatio();
+  });
   ignition.addEventListener('click', () => {
     engine.toggleIgnition();
     limiterDisplay = 0;
@@ -213,7 +227,7 @@
       }
     }
 
-    if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value], slowMotion ? 0.05 : 1);
+    if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value], slowMotion ? 0.05 : 1, now);
     else renderer.draw(engine, slowMotion, Number(v8Pair.value));
     audio.update(engine);
     const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
