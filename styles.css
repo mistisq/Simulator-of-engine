@@ -173,3 +173,15 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 }
 
 .stage canvas[hidden], .legend[hidden], .firing[hidden] { display: none; }
+
+.boost-metric { grid-column: 1 / -1; }
+.tuning { padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: #2c2225; }
+.tuning summary { min-height: 44px; padding: 11px 0; cursor: pointer; font-size: .83rem; }
+.tuning summary span { float: right; color: var(--accent); font-size: .75rem; }
+.tuning-fields { display: grid; gap: 6px; padding: 0 0 9px; }
+.pair-control { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; color: var(--muted); font-size: .77rem; }
+.pair-control select { min-height: 44px; padding: 0 9px; border: 1px solid #685158; border-radius: 7px; background: #32272a; color: var(--text); }
+[hidden].pair-control, [hidden].slider { display: none; }
+@media (max-width: 540px) {
+  .stage[data-v8] { min-height: 470px; }
+}

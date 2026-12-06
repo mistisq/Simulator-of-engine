@@ -43,7 +43,7 @@ class EngineRenderer {
     return piston;
   }
 
-  draw(engine, slowMotion) {
+  draw(engine, slowMotion, pair) {
     const { canvas, ctx, width, height } = this;
     if (!width || !height) return;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
@@ -51,7 +51,7 @@ class EngineRenderer {
     const pixelHeight = Math.round(height * ratio);
     const active = engine.state === 'running';
     const unchanged = this.lastEngine === engine && this.lastAngle === engine.angle &&
-      this.lastActive === active && this.lastSlowMotion === slowMotion &&
+      this.lastActive === active && this.lastSlowMotion === slowMotion && this.lastPair === pair &&
       this.lastWidth === width && this.lastHeight === height &&
       canvas.width === pixelWidth && canvas.height === pixelHeight;
     if (unchanged) return;
@@ -60,6 +60,7 @@ class EngineRenderer {
     this.lastAngle = engine.angle;
     this.lastActive = active;
     this.lastSlowMotion = slowMotion;
+    this.lastPair = pair;
     this.lastWidth = width;
     this.lastHeight = height;
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
@@ -70,8 +71,9 @@ class EngineRenderer {
     const compact = engine.cylinders.length === 6 && width < 480;
     const rows = compact ? 2 : 1;
     const columns = engine.cylinders.length / rows;
-    const designWidth = v8 ? 585 : spacing * columns + 30;
-    const designHeight = v8 ? 335 : compact ? 430 : 238;
+    const stackedV8 = v8 && width < 610;
+    const designWidth = v8 ? (stackedV8 ? 400 : 720) : spacing * columns + 30;
+    const designHeight = v8 ? (stackedV8 ? 500 : 338) : compact ? 430 : 238;
     const scale = Math.min(width / designWidth, height / designHeight, 1.45);
 
     ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
@@ -80,7 +82,7 @@ class EngineRenderer {
     ctx.scale(scale, scale);
 
     if (v8) {
-      this.drawV8(engine, active, slowMotion);
+      this.drawV8(engine, active, slowMotion, pair, stackedV8);
       return;
     }
     for (let row = 0; row < rows; row++) {
@@ -119,36 +121,75 @@ class EngineRenderer {
     }
   }
 
-  drawV8(engine, active, slowMotion) {
+  drawV8(engine, active, slowMotion, selected, stacked) {
     const { ctx } = this;
     const [left, right] = engine.config.banks;
-    const startX = 154;
-    const startY = 289;
-    const run = 96;
-    const rise = -47;
-    const endX = startX + 3 * run;
-    const endY = startY + 3 * rise;
+    const x = stacked ? 200 : 207;
+    const y = stacked ? 208 : 234;
     const bankAngle = Math.PI / 4;
+    const first = engine.cylinders[left[selected] - 1];
+    const second = engine.cylinders[right[selected] - 1];
+    const phase = engine.cyclePhase(first);
 
-    // Offset each shared crankpin along the projected length of the same crankshaft.
-    this.rail(startX - 48, startY + 23, endX + 53, endY - 26, 21, '#54443b', '#ab8b6d');
-    this.rail(startX - 78, startY - 76, endX - 78, endY - 76, 29, '#584039', '#966e56');
-    this.rail(startX + 78, startY - 76, endX + 78, endY - 76, 29, '#584039', '#966e56');
+    ctx.fillStyle = '#e7c9a6';
+    ctx.textAlign = 'center';
+    ctx.font = '700 17px system-ui, sans-serif';
+    ctx.fillText('90° front cutaway', x, stacked ? 31 : 36);
 
-    for (let station = left.length - 1; station >= 0; station--) {
-      const first = engine.cylinders[left[station] - 1];
-      const second = engine.cylinders[right[station] - 1];
-      const phase = engine.cyclePhase(first);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1.2, 1.2);
+    ctx.strokeStyle = '#685045';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([3, 5]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 89, -Math.PI * 0.75, -Math.PI * 0.25);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.rotate(-bankAngle);
+    this.drawCrank(phase);
+    this.drawCylinder(first, phase, active, slowMotion);
+    ctx.rotate(2 * bankAngle);
+    this.drawCylinder(second, engine.cyclePhase(second), active, slowMotion);
+    ctx.restore();
+
+    this.drawThrows(engine, left, right, selected, stacked ? 26 : 410, stacked ? 303 : 67, stacked);
+  }
+
+  drawThrows(engine, left, right, selected, x, y, stacked) {
+    const { ctx } = this;
+    const step = stacked ? 84 : 69;
+    ctx.textAlign = stacked ? 'center' : 'left';
+    ctx.fillStyle = '#e7c9a6';
+    ctx.font = '700 17px system-ui, sans-serif';
+    ctx.fillText('Cross-plane crankshaft', stacked ? 200 : x + 10, y);
+    const shaftY = y + 77;
+    this.rail(x + 12, shaftY, x + 48 + step * 3, shaftY, 16, '#514139', '#ac8b6c');
+
+    for (let i = 0; i < left.length; i++) {
+      const center = x + 34 + i * step;
+      const phase = engine.cyclePhase(engine.cylinders[left[i] - 1]) + Math.PI / 4;
       ctx.save();
-      ctx.translate(startX + station * run, startY + station * rise);
-      ctx.scale(0.84, 0.82);
-      ctx.rotate(-bankAngle);
+      ctx.translate(center, shaftY);
+      ctx.scale(0.76, 0.76);
       this.drawCrank(phase);
-      this.drawCylinder(first, phase, active, slowMotion);
-      ctx.rotate(2 * bankAngle);
-      this.drawCylinder(second, engine.cyclePhase(second), active, slowMotion);
+      this.circle(-CRANK_RADIUS * Math.sin(phase), -CRANK_RADIUS * Math.cos(phase), 7,
+        i === selected ? '#efcb95' : '#9f8672', '#20191b');
       ctx.restore();
+
+      ctx.textAlign = 'center';
+      ctx.font = '700 14px ui-monospace, monospace';
+      ctx.fillStyle = i === selected ? '#efcb95' : '#c2afa5';
+      ctx.fillText(left[i] + ' / ' + right[i], center, shaftY + 49);
+      if (i === selected) {
+        ctx.fillRect(center - 16, shaftY + 58, 32, 2);
+      }
     }
+
+    ctx.textAlign = stacked ? 'center' : 'left';
+    ctx.fillStyle = '#c2afa5';
+    ctx.font = '13px system-ui, sans-serif';
+    ctx.fillText('Four shared crankpins · 90° apart', stacked ? 200 : x + 10, shaftY + 84);
   }
 
   circle(x, y, radius, fill, stroke) {

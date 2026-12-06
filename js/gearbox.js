@@ -40,7 +40,7 @@ class Gearbox {
       const slip = engine.omega - shaftSpeed;
       const syncTorque = (slip / dt + engineTorque / inertia + roadLoad * gearing / VEHICLE_MASS) /
         (1 / inertia + gearing ** 2 / VEHICLE_MASS);
-      const capacity = peakTorque * 1.5 * this.engagement;
+      const capacity = peakTorque * (1.5 + engine.tuning.targetBoost / 135) * this.engagement;
       clutchTorque = clamp(syncTorque, -capacity, brake > 0 ? 0 : capacity);
     } else {
       this.engagement = 0;
