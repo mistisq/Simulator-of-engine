@@ -6,7 +6,7 @@ const CAR_DESIGNS = {
     panels: 'M-127 -79 L-124 -63 L-124 -44 M-54 -72 L-56 -43 Q-42 -34 -13 -34 M41 -69 L39 -43 Q35 -33 18 -33 M-125 -61 Q-64 -58 58 -57',
     trimLine: 'M-52 -62 H-42 M14 -62 H24 M-35 -29 H42',
     lights: ['M118 -56 Q134 -54 136 -46 L121 -48 Z', 'M-139 -65 L-128 -62 L-130 -48 L-139 -49 Z'],
-    rear: -86, front: 86, mirror: [41, -73, 12, 7], wheel: 21, spokes: 5,
+    drivenAxle: 'front', rear: -86, front: 86, mirror: [41, -73, 12, 7], wheel: 21, spokes: 5,
   },
   inline4: {
     name: 'Sport sedan', paint: ['#e0d2a8', '#ac9769', '#695640'], trim: '#eddbac',
@@ -15,7 +15,7 @@ const CAR_DESIGNS = {
     panels: 'M-92 -69 L-84 -58 L-77 -37 M-16 -69 L-19 -39 M61 -68 L59 -45 Q57 -36 47 -32 M-141 -58 Q-49 -56 70 -55',
     trimLine: 'M-53 -61 H-41 M24 -61 H36 M-61 -29 H64',
     lights: ['M135 -56 L151 -52 L155 -47 L136 -48 Z', 'M-152 -51 L-132 -53 L-135 -47 L-151 -44 Z'],
-    rear: -98, front: 101, mirror: [61, -71, 13, 7], wheel: 22, spokes: 7,
+    drivenAxle: 'front', rear: -98, front: 101, mirror: [61, -71, 13, 7], wheel: 22, spokes: 7,
   },
   inline6: {
     name: 'Grand tourer', paint: ['#b8c8d9', '#7d8faf', '#4c5872'], trim: '#c4ccdf',
@@ -24,7 +24,7 @@ const CAR_DESIGNS = {
     panels: 'M-38 -68 L-43 -53 L-38 -34 Q4 -30 55 -34 L64 -48 M-145 -54 Q-62 -46 69 -56 Q111 -65 147 -59',
     trimLine: 'M-25 -59 H-10 M61 -51 H76 M63 -47 H76 M-65 -28 H72',
     lights: ['M143 -57 Q158 -55 164 -47 Q152 -47 142 -51 Z', 'M-160 -48 L-135 -51 Q-131 -51 -133 -47 L-159 -43 Z'],
-    rear: -106, front: 110, mirror: [27, -70, 14, 6], wheel: 23, spokes: 6,
+    drivenAxle: 'rear', rear: -106, front: 110, mirror: [27, -70, 14, 6], wheel: 23, spokes: 6,
   },
   v8: {
     name: 'V8 fastback', paint: ['#bc877a', '#7b454d', '#3e262f'], trim: '#d4ae8c',
@@ -34,7 +34,7 @@ const CAR_DESIGNS = {
     trimLine: 'M-35 -65 H-25 M-66 -28 H70 M87 -60 L137 -55',
     intake: 'M69 -53 Q76 -54 88 -50 L80 -41 L72 -41 Q69 -46 69 -53 Z',
     lights: ['M144 -56 Q158 -56 172 -49 L170 -45 Q153 -48 144 -52 Z', 'M-175 -53 Q-166 -56 -151 -55 L-155 -50 L-175 -49 Z'],
-    rear: -112, front: 112, mirror: [42, -74, 12, 6], wheel: 24, spokes: 6,
+    drivenAxle: 'rear', rear: -112, front: 112, mirror: [42, -74, 12, 6], wheel: 24, spokes: 6,
   },
 };
 
@@ -72,8 +72,10 @@ class CarRenderer {
     this.gearbox = gearbox;
     if (canvas.width === width && canvas.height === height &&
       this.distance === distance && this.braking === braking &&
-      this.design === design && this.playbackRate === playbackRate && this.lead === lead) return;
+      this.design === design && this.playbackRate === playbackRate && this.lead === lead &&
+      this.burnoutAge === gearbox.burnoutAge) return;
     this.distance = distance;
+    this.burnoutAge = gearbox.burnoutAge;
     this.lead = lead;
     this.braking = braking;
     this.design = design;
@@ -93,7 +95,11 @@ class CarRenderer {
     this.drawRoad(designWidth, designHeight, roadY, cameraTravel);
 
     ctx.translate(designWidth / 2 - 29 + lead, roadY);
-    this.drawCar(distance, gearbox.speed, design, braking, playbackRate);
+    if (gearbox.burnoutAge < SMOKE_LIFETIME) {
+      this.drawSmoke(design[design.drivenAxle], gearbox.burnoutAge, gearbox.smokeEmittedUntil);
+    }
+    this.drawCar(distance, gearbox.speed, design, braking, playbackRate,
+      gearbox.spinDistance + gearbox.wheelSlip * 5 * frameRemainder, gearbox.wheelSlip);
   }
 
   skyLayer(width, height, roadY) {
@@ -242,7 +248,26 @@ class CarRenderer {
     }
   }
 
-  drawCar(distance, speed, design, braking, playbackRate) {
+  drawSmoke(axle, age, emittedUntil) {
+    const { ctx } = this;
+    for (let puff = 7; puff >= 0; puff--) {
+      const emitted = puff * 0.085;
+      if (emitted > emittedUntil) continue;
+      const elapsed = age - emitted;
+      if (elapsed <= 0 || elapsed >= 0.94) continue;
+      const fade = Math.min(elapsed / 0.10, 1) * (1 - elapsed / 0.94);
+      const x = axle - 9 - elapsed * 104;
+      const y = -6 - elapsed * (20 + (puff % 3) * 8);
+      const radius = 8 + elapsed * 25;
+      const smoke = ctx.createRadialGradient(x, y, 0, x, y, radius);
+      smoke.addColorStop(0, 'rgb(224 208 199 / ' + (fade * 0.52) + ')');
+      smoke.addColorStop(1, 'rgb(224 208 199 / 0)');
+      ctx.fillStyle = smoke;
+      ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    }
+  }
+
+  drawCar(distance, speed, design, braking, playbackRate, spinDistance, wheelSlip) {
     const { ctx } = this;
     const shadowWidth = (design.front - design.rear) / 2 + 47;
     ctx.save();
@@ -260,12 +285,14 @@ class CarRenderer {
     ctx.drawImage(this.bodyLayer(design), -200, -120, 400, 110);
 
     const radius = design.wheel;
-    const rotation = (distance / WHEEL_RADIUS) % TAU;
-    // Fade the spokes before frame-rate aliasing makes them look like they reverse.
-    const blur = clamp((speed * playbackRate - 3) / 6, 0, 1);
-    for (const x of [design.rear, design.front]) {
+    for (const axle of ['rear', 'front']) {
+      const driven = axle === design.drivenAxle;
+      const rotation = ((distance + (driven ? spinDistance : 0)) / WHEEL_RADIUS) % TAU;
+      const wheelSpeed = speed + (driven ? 5 * wheelSlip : 0);
+      // Fade the spokes before frame-rate aliasing makes them look like they reverse.
+      const blur = clamp((wheelSpeed * playbackRate - 3) / 6, 0, 1);
       ctx.save();
-      ctx.translate(x, -radius);
+      ctx.translate(design[axle], -radius);
       ctx.beginPath();
       ctx.arc(0, 0, radius + 3, Math.PI, TAU);
       ctx.strokeStyle = '#2d2227';
