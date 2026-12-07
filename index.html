@@ -7,6 +7,7 @@
   <title>Engine Simulator</title>
   <link rel="stylesheet" href="styles.css">
   <script defer src="js/engine.js"></script>
+  <script defer src="js/tires.js"></script>
   <script defer src="js/gearbox.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="js/car-renderer.js"></script>
@@ -136,6 +137,59 @@
               </div>
               <p class="gear-ratio" id="gear-ratio"></p>
             </fieldset>
+            <details class="tuning">
+              <summary>Transmission setup <span id="drive-summary">RWD</span></summary>
+              <div class="tuning-fields">
+                <label class="control-label" for="drive-layout">Drive layout</label>
+                <select id="drive-layout">
+                  <option value="rwd" selected>RWD · Rear-wheel drive</option>
+                  <option value="fwd">FWD · Front-wheel drive</option>
+                  <option value="awd">AWD · All-wheel drive</option>
+                </select>
+                <div class="slider" id="awd-bias-control" hidden>
+                  <label for="awd-bias">AWD front torque</label>
+                  <output id="awd-bias-value" for="awd-bias" aria-hidden="true">50%</output>
+                  <input id="awd-bias" type="range" min="20" max="80" step="5" value="50">
+                </div>
+                <div class="slider">
+                  <label for="final-drive">Final drive</label>
+                  <output id="final-drive-value" for="final-drive" aria-hidden="true">3.90</output>
+                  <input id="final-drive" type="range" min="2.50" max="5.00" step="0.01" value="3.90">
+                </div>
+                <label class="control-label selected-ratio" for="selected-ratio">Selected gear ratio
+                  <input id="selected-ratio" type="number" min="0.50" max="5.50" step="0.01" disabled>
+                </label>
+                <button type="button" class="button ratio-reset" id="reset-ratios">Reset ratios</button>
+              </div>
+            </details>
+            <details class="tuning">
+              <summary>Tires and traction</summary>
+              <div class="tuning-fields">
+                <label class="control-label" for="road-surface">Road surface</label>
+                <select id="road-surface">
+                  <option value="dry">Dry asphalt</option>
+                  <option value="cold">Cold asphalt</option>
+                  <option value="dusty">Dusty asphalt</option>
+                  <option value="smooth">Smooth asphalt</option>
+                </select>
+                <label class="control-label" for="tire-package">Tires</label>
+                <select id="tire-package">
+                  <option value="touring">Touring · 195 mm</option>
+                  <option value="street" selected>Street · 225 mm</option>
+                  <option value="sport">Sport · 265 mm</option>
+                </select>
+                <label class="control-label" for="traction-assist">Traction control</label>
+                <select id="traction-assist">
+                  <option value="off">Off</option>
+                  <option value="sport">Sport</option>
+                  <option value="on">On</option>
+                </select>
+                <div class="tire-readings">
+                  <output id="front-tire" aria-live="off"></output>
+                  <output id="rear-tire" aria-live="off"></output>
+                </div>
+              </div>
+            </details>
             <div class="slider">
               <label for="throttle">Throttle</label>
               <output id="throttle-value" for="throttle" aria-hidden="true">0%</output>

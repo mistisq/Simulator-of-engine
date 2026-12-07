@@ -81,7 +81,7 @@ class Engine {
   }
 
   step(dt, throttle, brake, gearbox) {
-    if (brake > 0) throttle = 0;
+    throttle = brake > 0 ? 0 : throttle * gearbox.throttleScale;
     const { idle, redline, peakTorque, inertia, torqueRipple } = this.config;
     const rpm = this.rpm;
     const idleAir = clamp(0.12 + (idle - rpm) / idle * 0.62, 0, 0.32);
