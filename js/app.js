@@ -55,10 +55,14 @@
   const selectedRatio = byId('selected-ratio');
   const transmissionEdits = new Map();
   const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
+  const healthNumbers = new Intl.NumberFormat(undefined, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const yawNumbers = new Intl.NumberFormat(undefined, {
+    minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: 'exceptZero',
+  });
   const gaugeMax = 8000;
   const statusLabels = {
     off: 'Ignition off', starting: 'Starting', running: 'Running',
-    limiting: 'Rev limiter active', stalled: 'Stalled', hot: 'Heat limiting power', failed: 'Engine failed',
+    limiting: 'Rev limiter active', stalled: 'Stalled', hot: 'Heat limiting power', failed: 'Engine failed', stress: 'High RPM stress',
   };
   let limiterDisplay = 0;
   let engine;
@@ -85,8 +89,8 @@
   const getThrottle = bindRange(throttle);
   const getBrake = bindRange(brake);
 
-  function reading(element, value) {
-    const formatted = numbers.format(value);
+  function reading(element, value, formatter = numbers) {
+    const formatted = formatter.format(value);
     if (element.textContent !== formatted) element.textContent = formatted;
   }
 
@@ -135,16 +139,21 @@
     reading(speed, gearbox.speed * 3.6);
     reading(boost, engine.boost);
     reading(airDrag, gearbox.aeroDrag);
-    reading(engineHealth, engine.health * 100);
-    reading(yawRate, gearbox.chassis.yawRate * 180 / Math.PI);
+    reading(engineHealth, engine.health * 100, healthNumbers);
+    engineHealth.toggleAttribute('data-worn', engine.health < 0.9995);
+    engineHealth.toggleAttribute('data-failed', engine.health === 0);
+    reading(yawRate, gearbox.chassis.yawRate * 180 / Math.PI, yawNumbers);
     const clutchText = 'Clutch ' + numbers.format(gearbox.engagement * 100) + '% engaged · Slip ' +
       numbers.format(Math.abs(gearbox.clutchSlip)) + ' RPM · Input ' + numbers.format(gearbox.inputRpm) + ' RPM';
     if (clutchReading.value !== clutchText) clutchReading.value = clutchText;
     showTire(frontTire, 'Front', gearbox.front);
     showTire(rearTire, 'Rear', gearbox.rear);
     let state = engine.state;
-    if (state === 'running' && limiterDisplay > 0) state = 'limiting';
-    else if (state === 'running' && engine.derating < 1) state = 'hot';
+    if (state === 'running') {
+      if (engine.derating < 1) state = 'hot';
+      else if (engine.redlineStress >= 0.52) state = 'stress';
+      else if (limiterDisplay > 0) state = 'limiting';
+    }
     ignition.disabled = state === 'failed';
     if (state !== status.dataset.state) {
       status.dataset.state = state;
@@ -271,6 +280,10 @@
 
   awdBias.addEventListener('input', applyTraction);
   steering.addEventListener('input', applyTraction);
+  byId('center-steering').addEventListener('click', () => {
+    steering.value = '0';
+    applyTraction();
+  });
   clutchPedal.addEventListener('input', applyTraction);
   clutchMode.addEventListener('change', () => {
     clutchPedal.value = '100';

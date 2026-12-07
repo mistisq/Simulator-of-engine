@@ -208,3 +208,11 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 .check-control input { accent-color: var(--accent); }
 #clutch-hint { grid-column: 1 / -1; }
 .status:is([data-state="hot"], [data-state="failed"]) { color: var(--exhaust); }
+
+.metric-hint { margin: 3px 0 0; color: var(--muted); font-size: .69rem; }
+#engine-health[data-worn] { color: var(--power); }
+#engine-health[data-failed] { color: var(--exhaust); }
+.steering-control { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; }
+.steering-center { border: 1px solid #685158; background: var(--panel); color: var(--text); }
+.steering-center:hover { background: #3a2c2d; }
+.status[data-state="stress"] { color: var(--power); }
