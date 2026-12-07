@@ -58,6 +58,7 @@
         <section class="panel telemetry" aria-labelledby="telemetry-heading">
           <header class="panel-header">
             <h2 id="telemetry-heading">Telemetry</h2>
+            <span class="gear-badge">Gear <output id="gear-reading" aria-live="off">N</output></span>
           </header>
           <div class="tachometer">
             <svg viewBox="0 0 260 150" aria-hidden="true">
@@ -79,6 +80,11 @@
             <div><dt>Engine health</dt><dd><span id="engine-health">100.0</span> <small>%</small></dd></div>
             <div><dt>Yaw rate</dt><dd><span id="yaw-rate">0.0</span> <small>°/s</small></dd><p class="metric-hint" id="yaw-hint">Steer while moving</p></div>
           </dl>
+          <div class="tire-readings">
+            <span>Tire temp · Slip L/R</span>
+            <output id="front-tire" aria-live="off"></output>
+            <output id="rear-tire" aria-live="off"></output>
+          </div>
         </section>
 
         <section class="panel controls" aria-labelledby="controls-heading">
@@ -139,15 +145,53 @@
               </div>
               <p class="gear-ratio" id="gear-ratio"></p>
             </fieldset>
+            <div class="quick-controls" role="group" aria-label="Drivetrain and assists">
+              <div>
+                <label class="control-label" for="drive-layout">Drivetrain</label>
+                <select id="drive-layout">
+                  <option value="rwd" selected>RWD</option>
+                  <option value="fwd">FWD</option>
+                  <option value="awd">AWD</option>
+                </select>
+              </div>
+              <div>
+                <label class="control-label" for="differential">Differential</label>
+                <select id="differential">
+                  <option value="open">Open</option>
+                  <option value="lsd">LSD</option>
+                </select>
+              </div>
+              <div>
+                <label class="control-label" for="road-surface">Surface</label>
+                <select id="road-surface">
+                  <option value="dry">Dry</option>
+                  <option value="cold">Cold</option>
+                  <option value="dusty">Dusty</option>
+                  <option value="smooth">Smooth</option>
+                  <option value="wet">Wet</option>
+                </select>
+              </div>
+              <div class="assist-controls">
+                <div>
+                  <label class="control-label" for="traction-assist">TCS</label>
+                  <select id="traction-assist" aria-label="Traction control (TCS)">
+                    <option value="off">Off</option>
+                    <option value="sport">Sport</option>
+                    <option value="on">On</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="control-label" for="stability-control">ESP</label>
+                  <label class="assist-switch">
+                    <input type="checkbox" id="stability-control" role="switch" aria-label="Stability control (ESP)" checked>
+                    <span aria-hidden="true"></span>
+                  </label>
+                </div>
+              </div>
+            </div>
             <details class="tuning">
               <summary>Transmission setup <span id="drive-summary">RWD</span></summary>
               <div class="tuning-fields">
-                <label class="control-label" for="drive-layout">Drive layout</label>
-                <select id="drive-layout">
-                  <option value="rwd" selected>RWD · Rear-wheel drive</option>
-                  <option value="fwd">FWD · Front-wheel drive</option>
-                  <option value="awd">AWD · All-wheel drive</option>
-                </select>
                 <div class="slider" id="awd-bias-control" hidden>
                   <label for="awd-bias">AWD front torque</label>
                   <output id="awd-bias-value" for="awd-bias" aria-hidden="true">50%</output>
@@ -161,11 +205,6 @@
                 <label class="control-label selected-ratio" for="selected-ratio">Selected gear ratio
                   <input id="selected-ratio" type="number" min="0.50" max="5.50" step="0.01" disabled>
                 </label>
-                <label class="control-label" for="differential">Axle differential</label>
-                <select id="differential">
-                  <option value="open">Open</option>
-                  <option value="lsd">Limited slip (LSD)</option>
-                </select>
                 <label class="control-label" for="clutch-mode">Clutch</label>
                 <select id="clutch-mode">
                   <option value="auto">Automatic</option>
@@ -184,32 +223,13 @@
             <details class="tuning">
               <summary>Tires and traction</summary>
               <div class="tuning-fields">
-                <label class="control-label" for="road-surface">Road surface</label>
-                <select id="road-surface">
-                  <option value="dry">Dry asphalt</option>
-                  <option value="cold">Cold asphalt</option>
-                  <option value="dusty">Dusty asphalt</option>
-                  <option value="smooth">Smooth asphalt</option>
-                  <option value="wet">Wet asphalt</option>
-                </select>
                 <label class="control-label" for="tire-package">Tires</label>
                 <select id="tire-package">
                   <option value="touring">Touring · 195 mm</option>
                   <option value="street" selected>Street · 225 mm</option>
                   <option value="sport">Sport · 265 mm</option>
                 </select>
-                <label class="control-label" for="traction-assist">Traction control</label>
-                <select id="traction-assist">
-                  <option value="off">Off</option>
-                  <option value="sport">Sport</option>
-                  <option value="on">On</option>
-                </select>
                 <label class="check-control"><input type="checkbox" id="split-grip"> Wet strip under the left tires</label>
-                <label class="check-control"><input type="checkbox" id="stability-control" checked> Stability control (ESP)</label>
-                <div class="tire-readings">
-                  <output id="front-tire" aria-live="off"></output>
-                  <output id="rear-tire" aria-live="off"></output>
-                </div>
               </div>
             </details>
             <div class="slider steering-control">

@@ -37,6 +37,7 @@
   const gearInputs = gearSelector.querySelectorAll('input');
   const gearboxLabel = byId('gearbox-label');
   const gearRatio = byId('gear-ratio');
+  const gearReading = byId('gear-reading');
   const driveLayout = byId('drive-layout');
   const awdBias = byId('awd-bias');
   const roadSurface = byId('road-surface');
@@ -230,7 +231,7 @@
     slowButton.setAttribute('aria-pressed', String(slowMotion));
   });
   function showTire(output, axle, tire) {
-    const text = axle + ' ' + numbers.format(tire.temperature) + ' °C · L/R ' +
+    const text = axle + ' ' + numbers.format(tire.temperature) + ' °C · ' +
       tire.left.slip.toFixed(1) + '/' + tire.right.slip.toFixed(1) + ' m/s';
     if (output.value !== text) output.value = text;
   }
@@ -263,6 +264,7 @@
     const drive = gearbox.finalDrive.toFixed(2);
     const layout = driveLayout.value.toUpperCase();
     const geared = gearbox.gear > 0;
+    gearReading.value = geared ? String(gearbox.gear) : 'N';
     const revLimitSpeed = numbers.format(gearbox.speedAtRpm(engine.config.redline) * 3.6);
     gearRatio.textContent = geared
       ? layout + ' · Ratio ' + gearbox.ratio.toFixed(2) + ' · ' + revLimitSpeed + ' km/h at rev limit'
