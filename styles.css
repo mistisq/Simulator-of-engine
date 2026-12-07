@@ -187,3 +187,19 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 }
 
 .gear-ratio { margin: 5px 0 0; color: var(--muted); font: .72rem/1.5 ui-monospace, monospace; }
+
+.selected-ratio { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.selected-ratio input {
+  width: 5.4rem;
+  min-height: 40px;
+  padding: 0 7px;
+  border: 1px solid #685158;
+  border-radius: 7px;
+  background: #32272a;
+  color: var(--text);
+}
+.selected-ratio input:disabled { opacity: .55; }
+.ratio-reset { border: 1px solid #685158; background: var(--panel); color: var(--text); }
+.ratio-reset:hover { background: #3a2c2d; }
+
+.tire-readings { display: grid; gap: 2px; padding-top: 4px; color: var(--muted); font: .72rem/1.5 ui-monospace, monospace; }

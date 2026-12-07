@@ -15,9 +15,14 @@ const AIR_DENSITY = 1.225; // kg/m³
 const WHEEL_RADIUS = 0.31; // m
 const VEHICLE_MASS = 1320; // kg
 const MAX_BRAKE_FORCE = VEHICLE_MASS * 8; // N
-const BURNOUT_DURATION = 0.85; // s
-const SMOKE_PUFF_LIFETIME = 1.25; // s
-const SMOKE_LIFETIME = BURNOUT_DURATION + SMOKE_PUFF_LIFETIME;
+const DRIVETRAINS = {
+  fwd: { efficiency: 0.95, frontShare: 1 },
+  rwd: { efficiency: 0.93, frontShare: 0 },
+  awd: { efficiency: 0.87, frontShare: 0.5 },
+};
+const GRAVITY = 9.81;
+const FRONT_WEIGHT_SHARE = 0.54;
+const CG_HEIGHT_TO_WHEELBASE = 0.21;
 
 class Gearbox {
   gear = 0;
@@ -25,64 +30,85 @@ class Gearbox {
   distance = 0; // m
   engagement = 0;
   shiftTime = 0;
-  wheelSlip = 0;
-  spinDistance = 0;
-  burnoutAge = SMOKE_LIFETIME;
-  burnoutActive = false;
-  smokeEmittedUntil = 0;
-  launchArmed = true;
+  front = new TireAxle();
+  rear = new TireAxle();
+  drive = DRIVETRAINS.rwd;
+  awdFrontShare = 0.5;
+  surface = ROAD_SURFACES.dry;
+  tires = TIRE_PACKAGES.street;
+  assist = TRACTION_ASSIST.off;
+  time = 0;
+  acceleration = 0;
 
   constructor(transmission = TRANSMISSIONS.inline4, aero = VEHICLE_AERODYNAMICS.inline4) {
     this.transmission = transmission;
+    this.ratios = [...transmission.ratios];
+    this.finalDrive = transmission.finalDrive;
     this.dragFactor = 0.5 * AIR_DENSITY * aero.cd * aero.area;
   }
 
+  get throttleScale() {
+    const slip = Math.max(this.front.slip, this.rear.slip);
+    return 1 - 0.88 * this.assist * clamp(slip / 2.4, 0, 1);
+  }
   get aeroDrag() { return this.dragFactor * this.speed ** 2; }
-  get ratio() { return this.transmission.ratios[this.gear]; }
-  get gearCount() { return this.transmission.ratios.length - 1; }
+  get ratio() { return this.ratios[this.gear]; }
+  get gearCount() { return this.ratios.length - 1; }
 
   shift(gear) {
     if (!Number.isInteger(gear) || gear < 0 || gear > this.gearCount || gear === this.gear) return;
     this.gear = gear;
-    this.engagement = 0;
-    this.shiftTime = gear ? this.transmission.shiftTime : 0;
+    this.recouple();
   }
 
-  updateLaunch(dt, engine, throttle, brake) {
-    const fullThrottle = throttle >= 0.995;
-    const canSpin = this.gear === 1 && !this.shiftTime && engine.state === 'running' &&
-      fullThrottle && brake === 0;
-    this.burnoutAge = Math.min(SMOKE_LIFETIME, this.burnoutAge + dt);
-    if (this.speed < 0.15 && (!fullThrottle || brake > 0 || !this.gear)) this.launchArmed = true;
-    if (canSpin && this.launchArmed && this.speed < 0.15 && engine.rpm >= engine.config.idle * 1.08) {
-      this.launchArmed = false;
-      this.burnoutActive = true;
-      this.burnoutAge = 0;
-      this.smokeEmittedUntil = 0;
-    }
+  setDrive(drive) {
+    if (this.drive === drive) return;
+    this.drive = drive;
+    this.recouple();
+  }
 
-    this.burnoutActive = this.burnoutActive && canSpin &&
-      this.burnoutAge < BURNOUT_DURATION && this.speed < 7;
-    const ramp = clamp(this.burnoutAge / 0.1, 0, 1);
-    const fade = clamp((BURNOUT_DURATION - this.burnoutAge) / 0.25, 0, 1);
-    this.wheelSlip = this.burnoutActive ? ramp * fade : 0;
-    if (this.burnoutActive) this.smokeEmittedUntil = this.burnoutAge;
-    this.spinDistance += this.wheelSlip * 5 * dt;
+  setFinalDrive(ratio) {
+    if (!Number.isFinite(ratio)) return;
+    this.finalDrive = clamp(ratio, 2.5, 5);
+    this.recouple();
+  }
+
+  setGearRatio(ratio) {
+    if (!this.gear || !Number.isFinite(ratio)) return;
+    this.ratios[this.gear] = clamp(ratio, 0.5, 5.5);
+    this.recouple();
+  }
+
+  resetRatios() {
+    this.ratios = [...this.transmission.ratios];
+    this.finalDrive = this.transmission.finalDrive;
+    this.recouple();
+  }
+
+  speedAtRpm(rpm) {
+    return this.ratio ? rpm / RPM_PER_RADIAN * WHEEL_RADIUS / (this.ratio * this.finalDrive) : 0;
+  }
+
+  recouple() {
+    this.engagement = 0;
+    this.shiftTime = this.gear ? this.transmission.shiftTime : 0;
   }
 
   step(dt, engine, engineTorque, throttle, brake) {
-    const ratio = this.ratio * this.transmission.finalDrive;
+    const ratio = this.ratio * this.finalDrive;
     const roadLoad = 155 + this.aeroDrag + brake * MAX_BRAKE_FORCE;
     const gearing = ratio / WHEEL_RADIUS;
 
     const { idle, redline, peakTorque, inertia } = engine.config;
     this.shiftTime = Math.max(0, this.shiftTime - dt);
-    this.updateLaunch(dt, engine, throttle, brake);
-    const gripGearing = gearing * (1 - this.wheelSlip * 0.32);
+    this.time += dt;
+    const frontShare = this.drive === DRIVETRAINS.awd ? this.awdFrontShare : this.drive.frontShare;
+    const rearShare = 1 - frontShare;
+    const gripGearing = gearing * this.drive.efficiency;
     const roadShaftSpeed = this.speed * gearing;
-    const spinShaftSpeed = Math.min(engine.omega, (this.speed + this.wheelSlip * 5) * gearing);
-    const shaftSpeed = Math.max(roadShaftSpeed, spinShaftSpeed);
-    const shaftRpm = shaftSpeed * RPM_PER_RADIAN;
+    const axleSlip = frontShare * this.front.slip + rearShare * this.rear.slip;
+    const shaftSpeed = Math.max(roadShaftSpeed, Math.min(engine.omega, roadShaftSpeed + axleSlip * gearing));
+    const shaftRpm = roadShaftSpeed * RPM_PER_RADIAN;
     let clutchTorque = 0;
 
     if (ratio && !this.shiftTime && engine.state === 'running' && shaftRpm <= redline) {
@@ -103,7 +129,18 @@ class Gearbox {
       this.engagement = 0;
     }
 
-    const nextSpeed = Math.max(0, this.speed + dt * (clutchTorque * gripGearing - roadLoad) / VEHICLE_MASS);
+    // Acceleration transfers normal force from the front axle toward the rear.
+    const weight = VEHICLE_MASS * GRAVITY;
+    const transfer = VEHICLE_MASS * this.acceleration * CG_HEIGHT_TO_WHEELBASE;
+    const frontLoad = clamp(weight * FRONT_WEIGHT_SHARE - transfer, weight * 0.15, weight * 0.85);
+    const requestedForce = clutchTorque * gripGearing;
+    const frontForce = this.front.step(dt, requestedForce * frontShare, frontLoad,
+      this.surface, this.tires, this.assist, this.speed, this.time, this.distance);
+    const rearForce = this.rear.step(dt, requestedForce * rearShare, weight - frontLoad,
+      this.surface, this.tires, this.assist, this.speed, this.time, this.distance);
+    const nextSpeed = Math.max(0, this.speed + dt * (frontForce + rearForce - roadLoad) / VEHICLE_MASS);
+    const actualAcceleration = (nextSpeed - this.speed) / dt;
+    this.acceleration += (actualAcceleration - this.acceleration) * (1 - Math.exp(-dt / 0.09));
     this.distance += dt * (this.speed + nextSpeed) / 2;
     this.speed = nextSpeed;
     return clutchTorque;

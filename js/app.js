@@ -35,6 +35,16 @@
   const gearInputs = gearSelector.querySelectorAll('input');
   const gearboxLabel = byId('gearbox-label');
   const gearRatio = byId('gear-ratio');
+  const driveLayout = byId('drive-layout');
+  const awdBias = byId('awd-bias');
+  const roadSurface = byId('road-surface');
+  const tirePackage = byId('tire-package');
+  const tractionAssist = byId('traction-assist');
+  const frontTire = byId('front-tire');
+  const rearTire = byId('rear-tire');
+  const finalDrive = byId('final-drive');
+  const selectedRatio = byId('selected-ratio');
+  const transmissionEdits = new Map();
   const numbers = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
   const gaugeMax = 8000;
   const statusLabels = {
@@ -76,6 +86,14 @@
     engine = new Engine(config);
     engine.tuning = tuning;
     gearbox = new Gearbox(TRANSMISSIONS[configuration.value], VEHICLE_AERODYNAMICS[configuration.value]);
+    gearbox.setDrive(DRIVETRAINS[driveLayout.value]);
+    applyTraction();
+    gearbox.front.temperature = gearbox.rear.temperature = gearbox.surface.temperature;
+    const saved = transmissionEdits.get(configuration.value);
+    if (saved) {
+      gearbox.ratios = [...saved.ratios];
+      gearbox.finalDrive = saved.finalDrive;
+    }
     gearInputs[0].checked = true;
     gearSelector.dataset.gears = gearbox.gearCount;
     gearboxLabel.textContent = gearbox.gearCount + '-speed gearbox';
@@ -105,6 +123,8 @@
     reading(speed, gearbox.speed * 3.6);
     reading(boost, engine.boost);
     reading(airDrag, gearbox.aeroDrag);
+    showTire(frontTire, 'Front', gearbox.front);
+    showTire(rearTire, 'Rear', gearbox.rear);
     const state = engine.state === 'running' && limiterDisplay > 0 ? 'limiting' : engine.state;
     if (state !== status.dataset.state) {
       status.dataset.state = state;
@@ -177,12 +197,64 @@
     slowMotion = !slowMotion;
     slowButton.setAttribute('aria-pressed', String(slowMotion));
   });
-  function updateGearRatio() {
-    const drive = gearbox.transmission.finalDrive.toFixed(2);
-    gearRatio.textContent = gearbox.gear
-      ? 'Ratio ' + gearbox.ratio.toFixed(2) + ' · Final drive ' + drive
-      : 'Neutral · Final drive ' + drive;
+  function showTire(output, axle, tire) {
+    const text = axle + ' ' + numbers.format(tire.temperature) + ' °C · Slip ' + tire.slip.toFixed(1) + ' m/s';
+    if (output.value !== text) output.value = text;
   }
+
+  function applyTraction() {
+    gearbox.surface = ROAD_SURFACES[roadSurface.value];
+    gearbox.tires = TIRE_PACKAGES[tirePackage.value];
+    gearbox.assist = TRACTION_ASSIST[tractionAssist.value];
+    gearbox.awdFrontShare = awdBias.valueAsNumber / 100;
+    const split = awdBias.value + '%';
+    byId('awd-bias-value').value = split;
+    awdBias.setAttribute('aria-valuetext', split + ' front');
+  }
+
+  function updateGearRatio() {
+    const drive = gearbox.finalDrive.toFixed(2);
+    const layout = driveLayout.value.toUpperCase();
+    const geared = gearbox.gear > 0;
+    const revLimitSpeed = numbers.format(gearbox.speedAtRpm(engine.config.redline) * 3.6);
+    gearRatio.textContent = geared
+      ? layout + ' · Ratio ' + gearbox.ratio.toFixed(2) + ' · ' + revLimitSpeed + ' km/h at rev limit'
+      : layout + ' · Neutral · Final drive ' + drive;
+    byId('drive-summary').textContent = layout;
+    byId('awd-bias-control').hidden = driveLayout.value !== 'awd';
+    finalDrive.value = drive;
+    byId('final-drive-value').value = drive;
+    finalDrive.setAttribute('aria-valuetext', drive + ' to 1');
+    selectedRatio.disabled = !geared;
+    selectedRatio.value = geared ? gearbox.ratio.toFixed(2) : '';
+  }
+
+  function rememberRatios() {
+    transmissionEdits.set(configuration.value, { ratios: [...gearbox.ratios], finalDrive: gearbox.finalDrive });
+    updateGearRatio();
+  }
+
+  awdBias.addEventListener('input', applyTraction);
+  for (const control of [roadSurface, tirePackage, tractionAssist]) {
+    control.addEventListener('change', applyTraction);
+  }
+  driveLayout.addEventListener('change', () => {
+    gearbox.setDrive(DRIVETRAINS[driveLayout.value]);
+    updateGearRatio();
+  });
+  finalDrive.addEventListener('input', () => {
+    gearbox.setFinalDrive(finalDrive.valueAsNumber);
+    rememberRatios();
+  });
+  selectedRatio.addEventListener('change', () => {
+    gearbox.setGearRatio(selectedRatio.valueAsNumber);
+    rememberRatios();
+  });
+  byId('reset-ratios').addEventListener('click', () => {
+    gearbox.resetRatios();
+    transmissionEdits.delete(configuration.value);
+    updateGearRatio();
+  });
 
   gearSelector.addEventListener('change', (event) => {
     gearbox.shift(Number(event.target.value));
