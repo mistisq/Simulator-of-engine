@@ -1,4 +1,4 @@
-const DEFAULT_RIM_COLORS = ['#e1c7ad', '#927d75', '#5a4b54'];
+const DEFAULT_RIM_COLORS = ['#979da6', '#50555e', '#292d35'];
 
 const CAR_DESIGNS = {
   inline3: {
@@ -355,7 +355,7 @@ class CarRenderer {
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(0, 0, radius + 4.6, Math.PI * 1.11, Math.PI * 1.88);
-      ctx.strokeStyle = '#efc9a35c';
+      ctx.strokeStyle = '#d1c4bd27';
       ctx.lineWidth = 1.25;
       ctx.stroke();
       this.drawWheel(radius, rotation, blur, design.spokes, design.rim);
@@ -370,12 +370,23 @@ class CarRenderer {
     }
     ctx.fill(taillamp);
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#f6dba2';
+    ctx.fillStyle = '#c9d4de';
     ctx.fill(headlamp);
     ctx.strokeStyle = '#30262a';
     ctx.lineWidth = 1;
     ctx.stroke(taillamp);
     ctx.stroke(headlamp);
+    ctx.save();
+    ctx.clip(headlamp);
+    const lens = ctx.createLinearGradient(0, -62, 0, -42);
+    lens.addColorStop(0, '#fff7e4');
+    lens.addColorStop(0.48, '#adb9c8');
+    lens.addColorStop(0.53, '#454c59');
+    lens.addColorStop(0.68, '#e6eef4');
+    lens.addColorStop(1, '#7e8896');
+    ctx.fillStyle = lens;
+    ctx.fill(headlamp);
+    ctx.restore();
   }
 
   bodyLayer(design) {
@@ -392,7 +403,7 @@ class CarRenderer {
     paint.addColorStop(1, design.paint[2]);
     ctx.fillStyle = paint;
     ctx.fill(design.body);
-    ctx.strokeStyle = '#efcfab81';
+    ctx.strokeStyle = '#e6e2e448';
     ctx.lineWidth = 1.3;
     ctx.stroke(design.body);
 
@@ -411,14 +422,16 @@ class CarRenderer {
     }
     const reflection = ctx.createLinearGradient(0, -79, 0, -37);
     reflection.addColorStop(0, '#fff0ce00');
-    reflection.addColorStop(0.26, '#ffdfb339');
-    reflection.addColorStop(0.46, '#efc9921f');
+    reflection.addColorStop(0.26, '#e1e9ff2d');
+    reflection.addColorStop(0.46, '#bed2f213');
     reflection.addColorStop(0.70, '#5a3e4a1a');
     reflection.addColorStop(1, '#251a2111');
     ctx.fillStyle = reflection;
     ctx.fillRect(-195, -79, 390, 45);
     ctx.fillStyle = '#24191e54';
     ctx.fillRect(-195, -34, 390, 12);
+    ctx.fillStyle = '#1718209c';
+    ctx.fillRect(-195, -27, 390, 6);
     ctx.strokeStyle = '#38262b98';
     ctx.lineWidth = 1.35;
     ctx.stroke(design.panels);
@@ -429,16 +442,16 @@ class CarRenderer {
     ctx.restore();
 
     const glass = ctx.createLinearGradient(0, -100, 0, -69);
-    glass.addColorStop(0, '#6e626a');
-    glass.addColorStop(1, '#322b36');
+    glass.addColorStop(0, '#555961');
+    glass.addColorStop(1, '#191e29');
     ctx.fillStyle = glass;
     ctx.fill(design.glass);
-    ctx.strokeStyle = '#e6c6a28c';
+    ctx.strokeStyle = '#bec5d247';
     ctx.lineWidth = 1.2;
     ctx.stroke(design.glass);
     ctx.save();
     ctx.clip(design.glass);
-    ctx.fillStyle = '#f6d2b61d';
+    ctx.fillStyle = '#dce8ff1c';
     ctx.beginPath();
     ctx.moveTo(-148, -99);
     ctx.lineTo(23, -98);
@@ -503,17 +516,17 @@ class CarRenderer {
       ctx.arc(0, 0, radius * fraction, 0, TAU);
       ctx.fill();
     };
-    disc(1.02, '#55444a');
-    disc(0.98, '#251f25');
-    disc(0.9, '#332a31');
-    disc(0.79, '#51434a');
+    disc(1.02, '#242329');
+    disc(0.98, '#121217');
+    disc(0.9, '#24242b');
+    disc(0.79, '#303139');
     const rim = ctx.createLinearGradient(0, -radius, 0, radius);
     rim.addColorStop(0, rimColors[0]);
     rim.addColorStop(0.52, rimColors[1]);
     rim.addColorStop(1, rimColors[2]);
     disc(0.72, rim);
-    disc(0.62, '#4f4148');
-    disc(0.53, '#75646a');
+    disc(0.62, '#262830');
+    disc(0.53, '#52545b');
     ctx.fillStyle = '#9c6052';
     ctx.fillRect(radius * 0.36, -radius * 0.15, radius * 0.15, radius * 0.3);
     ctx.globalAlpha = blur * 0.67;
@@ -522,7 +535,13 @@ class CarRenderer {
     ctx.rotate(rotation);
     ctx.fillStyle = rimColors[0];
     for (let spoke = 0; spoke < spokes; spoke++) {
-      ctx.fillRect(-radius * 0.065, -radius * 0.58, radius * 0.13, radius * 0.54);
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.045, -radius * 0.64);
+      ctx.lineTo(radius * 0.055, -radius * 0.64);
+      ctx.lineTo(radius * 0.10, -radius * 0.18);
+      ctx.lineTo(-radius * 0.055, -radius * 0.18);
+      ctx.closePath();
+      ctx.fill();
       ctx.rotate(TAU / spokes);
     }
     ctx.globalAlpha = 1;
