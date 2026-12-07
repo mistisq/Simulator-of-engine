@@ -67,6 +67,38 @@ const PHYSICS_CONFIG = {
   engineBraking: { constant: 0.037, linear: 0.025, quadratic: 0.000035, pumpingBase: 0.020, pumpingRpm: 0.185 },
   clutch: { bite: 0.14, full: 0.81, manualEngage: 0.045, release: 0.022, automatic: 0.12, capacity: 1.55, minSolveDt: 1e-6 },
   gearing: { minFinalDrive: 2.5, maxFinalDrive: 5, minRatio: 0.5, maxRatio: 5.5, maxRoadSpeed: 250 },
+  traction: {
+    drivetrains: {
+      fwd: { efficiency: 0.95, frontShare: 1 },
+      rwd: { efficiency: 0.93, frontShare: 0 },
+      awd: { efficiency: 0.87, frontShare: 0.5 },
+    },
+    differentials: {
+      open: { bias: 1, lock: 0, gripMismatch: 0.86, spinReserve: 1.38 },
+      lsd: { bias: 3, lock: 0.76, preload: 0.78, pressureRange: 0.45, lockTime: 0.19 },
+    },
+    surfaces: {
+      dry: { grip: 1, temperature: 26 },
+      cold: { grip: 0.88, temperature: 9 },
+      dusty: { grip: 0.70, temperature: 23 },
+      smooth: { grip: 0.78, temperature: 24 },
+      wet: { grip: 0.58, temperature: 17 },
+    },
+    compounds: {
+      touring: { width: 195, grip: 0.91, thermalMass: 0.84 },
+      street: { width: 225, grip: 1.03, thermalMass: 1 },
+      sport: { width: 265, grip: 1.16, thermalMass: 1.24 },
+    },
+    assist: { off: 0, sport: 0.52, on: 1 },
+    tire: {
+      peakRatio: 0.13, peakAngle: 0.105, slideGrip: 0.75, maxSlip: 25, minSlipSpeedReference: 4.5,
+      spinUp: 0.12, spinDown: 0.080, heatCapacity: 245, cooling: 0.13, maxTemperature: 230,
+    },
+    smoke: {
+      minTemperature: 70, temperatureRange: 65, minSlipSpeed: 1.4, slipSpeedRange: 7,
+      fullPowerWatts: 8000, maxPuffsPerSecond: 45, lifetime: 1.28, maxPuffsPerTire: 60,
+    },
+  },
   thermal: {
     thermostat: 86, derateAt: 108, fullDerateAt: 143, maxPowerLoss: 0.45, damageAt: 123, maxTemperature: 350,
     thermalDamageRate: 0.105, overRevDamageRate: 0.85,

@@ -301,8 +301,8 @@ class CarRenderer {
     const sprite = this.smokeLayer();
     for (const puff of particles) {
       const age = time - puff.time;
-      if (age <= 0 || age >= TIRE_MODEL.puffLifetime) continue;
-      const fade = Math.min(age / 0.08, 1) * (1 - age / TIRE_MODEL.puffLifetime);
+      if (age <= 0 || age >= TIRE_SMOKE.lifetime) continue;
+      const fade = Math.min(age / 0.08, 1) * (1 - age / TIRE_SMOKE.lifetime);
       const x = axle - 8 + (puff.distance - distance) * 9 - age * (26 + (puff.index % 3) * 10);
       const y = depth - 5 - age * (20 + (puff.index % 4) * 12);
       const radius = 10 + age * 32;

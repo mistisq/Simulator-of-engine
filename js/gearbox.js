@@ -13,11 +13,7 @@ const AIR_DENSITY = 1.225; // kg/m³
 const WHEEL_RADIUS = 0.31; // m
 const MAX_BRAKE_FORCE = CHASSIS.mass * 8; // N
 const CLUTCH = PHYSICS_CONFIG.clutch;
-const DRIVETRAINS = {
-  fwd: { efficiency: 0.95, frontShare: 1 },
-  rwd: { efficiency: 0.93, frontShare: 0 },
-  awd: { efficiency: 0.87, frontShare: 0.5 },
-};
+const DRIVETRAINS = PHYSICS_CONFIG.traction.drivetrains;
 
 class Gearbox {
   gear = 0;
@@ -35,7 +31,7 @@ class Gearbox {
   inputRpm = 0;
   clutchSlip = 0;
   drive = DRIVETRAINS.rwd;
-  awdFrontShare = 0.5;
+  awdFrontShare = DRIVETRAINS.awd.frontShare;
   surface = ROAD_SURFACES.dry;
   tires = TIRE_PACKAGES.street;
   assist = TRACTION_ASSIST.off;
@@ -49,8 +45,14 @@ class Gearbox {
     this.dragFactor = 0.5 * AIR_DENSITY * aero.cd * aero.area;
   }
 
+  get frontTorqueShare() {
+    return this.drive === DRIVETRAINS.awd
+      ? clamp(finiteOr(this.awdFrontShare, this.drive.frontShare), 0, 1)
+      : this.drive.frontShare;
+  }
+
   get throttleScale() {
-    const frontShare = this.drive === DRIVETRAINS.awd ? this.awdFrontShare : this.drive.frontShare;
+    const frontShare = this.frontTorqueShare;
     const slip = Math.max(frontShare > 0 ? this.front.slip : 0, frontShare < 1 ? this.rear.slip : 0);
     return 1 - 0.88 * this.assist * clamp(slip / 2.4, 0, 1);
   }
@@ -109,7 +111,7 @@ class Gearbox {
     const ratio = this.ratio * this.finalDrive;
     const gearing = ratio / WHEEL_RADIUS;
     const gripGearing = gearing * this.drive.efficiency;
-    const frontShare = this.drive === DRIVETRAINS.awd ? this.awdFrontShare : this.drive.frontShare;
+    const frontShare = this.frontTorqueShare;
     const rearShare = 1 - frontShare;
     const roadShaftSpeed = this.speed * gearing;
     const axleSlip = frontShare * this.front.meanSlip + rearShare * this.rear.meanSlip;
