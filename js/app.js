@@ -339,9 +339,9 @@
   let lastFrame;
   let lastReading = 0;
   let accumulator = 0;
-  const step = 1 / 480;
+  const step = PHYSICS_CONFIG.fixedStep;
   function frame(now) {
-    const elapsed = Math.min((now - (lastFrame ?? now)) / 1000, 0.05) * (slowMotion ? 0.05 : 1);
+    const elapsed = physicsDt((now - (lastFrame ?? now)) / 1000) * (slowMotion ? 0.05 : 1);
     lastFrame = now;
     accumulator += elapsed;
     const requestedThrottle = getThrottle();

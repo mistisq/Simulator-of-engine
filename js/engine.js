@@ -47,11 +47,36 @@ const ENGINE_CONFIGS = {
   },
 };
 const AMBIENT_TEMPERATURE = 22;
-const ENGINE_THERMALS = {
-  thermostat: 86, derateAt: 108, fullDerateAt: 143, damageAt: 123,
-  thermalDamageRate: 0.105, overRevDamageRate: 0.85,
-  redlineStressTime: 8, redlineRecoveryTime: 4, redlineWear: 0.014,
+// Time is in seconds, inertia in kg·m², and torque in N·m.
+const PHYSICS_CONFIG = {
+  maxDt: 0.05,
+  fixedStep: 1 / 480,
+  engines: ENGINE_CONFIGS,
+  transmissions: {
+    inline3: { ratios: [0, 3.73, 2.05, 1.32, 0.97, 0.76], finalDrive: 4.24, shiftTime: 0.24 },
+    inline4: { ratios: [0, 3.54, 2.13, 1.48, 1.12, 0.91, 0.74], finalDrive: 3.9, shiftTime: 0.20 },
+    flat4: { ratios: [0, 3.64, 2.38, 1.76, 1.35, 1.06, 0.82], finalDrive: 4.10, shiftTime: 0.21 },
+    inline5: { ratios: [0, 3.69, 2.15, 1.52, 1.12, 0.90, 0.74], finalDrive: 3.82, shiftTime: 0.19 },
+    inline6: { ratios: [0, 4.06, 2.40, 1.65, 1.24, 1, 0.84, 0.69], finalDrive: 3.46, shiftTime: 0.16 },
+    v6: { ratios: [0, 4.21, 2.64, 1.80, 1.38, 1, 0.78, 0.64], finalDrive: 3.56, shiftTime: 0.18 },
+    v8: { ratios: [0, 4.56, 2.97, 2.08, 1.69, 1.27, 1, 0.85, 0.65], finalDrive: 3.25, shiftTime: 0.18 },
+  },
+  idle: { air: 0.15, gain: 0.85, maxAir: 0.37 },
+  limiter: { hysteresisRpm: 170, maxRpmFactor: 3 },
+  stall: { freeIdleFraction: 0.38, loadedIdleFraction: 0.54, engagement: 0.2, maxThrottle: 0.12, delay: 0.06 },
+  engineBraking: { constant: 0.037, linear: 0.025, quadratic: 0.000035, pumpingBase: 0.020, pumpingRpm: 0.185 },
+  clutch: { bite: 0.14, full: 0.81, manualEngage: 0.045, release: 0.022, automatic: 0.12, capacity: 1.55, minSolveDt: 1e-6 },
+  gearing: { minFinalDrive: 2.5, maxFinalDrive: 5, minRatio: 0.5, maxRatio: 5.5, maxRoadSpeed: 250 },
+  thermal: {
+    thermostat: 86, derateAt: 108, fullDerateAt: 143, maxPowerLoss: 0.45, damageAt: 123, maxTemperature: 350,
+    thermalDamageRate: 0.105, overRevDamageRate: 0.85,
+    redlineStressTime: 8, redlineRecoveryTime: 4, redlineWear: 0.014,
+  },
 };
+
+const finiteOr = (value, fallback = 0) => Number.isFinite(value) ? value : fallback;
+const physicsDt = (value) => clamp(finiteOr(value), 0, PHYSICS_CONFIG.maxDt);
+const unitInput = (value) => clamp(finiteOr(value), 0, 1);
 const TUNING_PRESETS = {
   stock: { induction: 'na', targetBoost: 0, response: 50, sport: false },
   sport: { induction: 'na', targetBoost: 0, response: 82, sport: true },
@@ -72,7 +97,7 @@ function torqueFactor(curve, speed) {
 }
 
 class Engine {
-  constructor(config) {
+  constructor(config = PHYSICS_CONFIG.engines.inline4) {
     this.config = config;
     const { firingOrder } = config;
     this.cylinders = [];
@@ -83,6 +108,7 @@ class Engine {
     this.state = 'off';
     this.limiting = false;
     this.starterTime = 0;
+    this.stallTime = 0;
     this.angle = 0;
     this.omega = 0;
     this.air = 0;
@@ -99,8 +125,8 @@ class Engine {
 
   get rpm() { return this.omega * RPM_PER_RADIAN; }
   get derating() {
-    const { derateAt, fullDerateAt } = ENGINE_THERMALS;
-    return 1 - 0.45 * clamp((this.temperature - derateAt) / (fullDerateAt - derateAt), 0, 1);
+    const { derateAt, fullDerateAt, maxPowerLoss } = PHYSICS_CONFIG.thermal;
+    return 1 - maxPowerLoss * clamp((this.temperature - derateAt) / (fullDerateAt - derateAt), 0, 1);
   }
   get horsepower() { return this.torque * this.omega / 745.7; }
 
@@ -114,21 +140,44 @@ class Engine {
     this.ignition = !this.ignition;
     this.limiting = false;
     this.starterTime = 0;
+    this.stallTime = 0;
     this.state = this.ignition ? 'starting' : 'off';
   }
 
   step(dt, throttle, brake, gearbox) {
+    dt = physicsDt(dt);
+    if (!dt) return;
+    throttle = unitInput(throttle);
+    brake = unitInput(brake);
+    const maxOmega = this.config.redline * PHYSICS_CONFIG.limiter.maxRpmFactor / RPM_PER_RADIAN;
+    this.omega = clamp(finiteOr(this.omega), 0, maxOmega);
+    if (!(this.angle >= 0 && this.angle < CYCLE)) {
+      this.angle = (finiteOr(this.angle) % CYCLE + CYCLE) % CYCLE;
+    }
+    this.temperature = clamp(finiteOr(this.temperature, AMBIENT_TEMPERATURE),
+      AMBIENT_TEMPERATURE, PHYSICS_CONFIG.thermal.maxTemperature);
+
+    // Preserve the fixed solver step when stepping a slower caller or recovering from a pause.
+    const moving = this.ignition || this.omega > 0 || gearbox.speed > 0;
+    const steps = moving ? Math.ceil(dt / PHYSICS_CONFIG.fixedStep) : 1;
+    for (let i = 0; i < steps; i++) this.integrate(dt / steps, throttle, brake, gearbox, maxOmega);
+  }
+
+  integrate(dt, throttle, brake, gearbox, maxOmega) {
     const pedal = brake > 0 ? 0 : throttle;
-    throttle = pedal * gearbox.throttleScale;
+    throttle = pedal * unitInput(gearbox.throttleScale);
     const { idle, redline, peakTorque, inertia, torqueRipple, curve } = this.config;
     const rpm = this.rpm;
-    const idleAir = clamp(0.15 + (idle - rpm) / idle * 0.85, 0, 0.37);
+    const idleSettings = PHYSICS_CONFIG.idle;
+    const idleAir = clamp(idleSettings.air + (idle - rpm) / idle * idleSettings.gain, 0, idleSettings.maxAir);
     // Rapid tip-in briefly outruns fuel delivery at low RPM.
     const opening = Math.max(0, pedal - this.lastThrottle);
     this.tipIn = clamp(this.tipIn * Math.exp(-dt / 0.085) + opening, 0, 1);
     this.lastThrottle = pedal;
     const airTarget = this.ignition ? idleAir + throttle * (1 - idleAir) : 0;
-    const { induction, targetBoost, response, sport } = this.tuning;
+    const { induction, sport } = this.tuning;
+    const targetBoost = clamp(finiteOr(this.tuning.targetBoost), 0, 100);
+    const response = clamp(finiteOr(this.tuning.response, 50), 0, 100);
     const responseTime = 0.23 - response * 0.0018;
     this.air += (airTarget - this.air) * (1 - Math.exp(-dt / responseTime));
 
@@ -137,10 +186,14 @@ class Engine {
       if (rpm >= idle * 0.72) this.state = 'running';
       else if (this.starterTime > 1.8) this.stall();
     }
-    if (this.state === 'running' && rpm < idle * (gearbox.engagement > 0.2 ? 0.49 : 0.38)) this.stall();
+    const stall = PHYSICS_CONFIG.stall;
+    const loadedIdle = gearbox.gear > 0 && gearbox.engagement > stall.engagement && pedal <= stall.maxThrottle;
+    const stallRpm = idle * (loadedIdle ? stall.loadedIdleFraction : stall.freeIdleFraction);
+    this.stallTime = this.state === 'running' && rpm < stallRpm ? this.stallTime + dt : 0;
+    if (this.stallTime >= stall.delay) this.stall();
     if (this.state === 'running') {
       // Hysteresis gives the fuel-cut limiter room to recover before re-firing.
-      this.limiting = rpm >= (this.limiting ? redline - 170 : redline);
+      this.limiting = rpm >= (this.limiting ? redline - PHYSICS_CONFIG.limiter.hysteresisRpm : redline);
     }
 
     const firing = this.state === 'running' && !this.limiting;
@@ -166,8 +219,8 @@ class Engine {
     // Net torque divided by inertia gives angular acceleration in rad/s².
     const engineTorque = starter + generated * pulse - friction;
     const clutchTorque = gearbox.step(dt, this, engineTorque, pedal, brake);
-    const netTorque = engineTorque - clutchTorque;
-    this.omega = Math.max(0, this.omega + dt * netTorque / inertia);
+    const netTorque = engineTorque - finiteOr(clutchTorque);
+    this.omega = clamp(finiteOr(this.omega + dt * netTorque / inertia), 0, maxOmega);
     const advance = dt * (previousOmega + this.omega) / 2;
     for (const cylinder of this.cylinders) {
       cylinder.flash = Math.max(0, cylinder.flash - dt);
@@ -182,7 +235,7 @@ class Engine {
   }
 
   updateTemperature(dt, load, rpmFraction, speed, pedal) {
-    const model = ENGINE_THERMALS;
+    const model = PHYSICS_CONFIG.thermal;
     const running = this.state === 'running';
     // Fuel cut prevents runaway RPM, but repeatedly leaning on the limiter still
     // stresses the engine. Ramp wear in only after sustained high-RPM demand.
@@ -194,7 +247,7 @@ class Engine {
     const heat = running ? 0.62 + load * (2.5 + 3.8 * rpmFraction ** 2) + 3.5 * rpmFraction ** 3 : 0;
     const convection = 0.003 * (this.temperature - AMBIENT_TEMPERATURE);
     const radiator = Math.max(0, this.temperature - model.thermostat) * (0.093 + 0.0024 * speed);
-    this.temperature = Math.max(AMBIENT_TEMPERATURE, this.temperature + dt * (heat - convection - radiator));
+    this.temperature = clamp(this.temperature + dt * (heat - convection - radiator), AMBIENT_TEMPERATURE, model.maxTemperature);
 
     const overheat = running ? clamp((this.temperature - model.damageAt) / 35, 0, 1.5) : 0;
     const overRev = Math.max(0, rpmFraction - 1.055);

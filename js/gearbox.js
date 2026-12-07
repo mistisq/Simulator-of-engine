@@ -1,12 +1,4 @@
-const TRANSMISSIONS = {
-  inline3: { ratios: [0, 3.73, 2.05, 1.32, 0.97, 0.76], finalDrive: 4.24, shiftTime: 0.24 },
-  inline4: { ratios: [0, 3.54, 2.13, 1.48, 1.12, 0.91, 0.74], finalDrive: 3.9, shiftTime: 0.20 },
-  flat4: { ratios: [0, 3.64, 2.38, 1.76, 1.35, 1.06, 0.82], finalDrive: 4.10, shiftTime: 0.21 },
-  inline5: { ratios: [0, 3.69, 2.15, 1.52, 1.12, 0.90, 0.74], finalDrive: 3.82, shiftTime: 0.19 },
-  inline6: { ratios: [0, 4.06, 2.40, 1.65, 1.24, 1, 0.84, 0.69], finalDrive: 3.46, shiftTime: 0.16 },
-  v6: { ratios: [0, 4.21, 2.64, 1.80, 1.38, 1, 0.78, 0.64], finalDrive: 3.56, shiftTime: 0.18 },
-  v8: { ratios: [0, 4.56, 2.97, 2.08, 1.69, 1.27, 1, 0.85, 0.65], finalDrive: 3.25, shiftTime: 0.18 },
-};
+const TRANSMISSIONS = PHYSICS_CONFIG.transmissions;
 // Representative drag coefficients and frontal areas (m²) for each illustrated car.
 const VEHICLE_AERODYNAMICS = {
   inline3: { cd: 0.34, area: 2.15 },
@@ -20,7 +12,7 @@ const VEHICLE_AERODYNAMICS = {
 const AIR_DENSITY = 1.225; // kg/m³
 const WHEEL_RADIUS = 0.31; // m
 const MAX_BRAKE_FORCE = CHASSIS.mass * 8; // N
-const CLUTCH = { bite: 0.14, full: 0.81, manualEngage: 0.045, release: 0.022, automatic: 0.12 };
+const CLUTCH = PHYSICS_CONFIG.clutch;
 const DRIVETRAINS = {
   fwd: { efficiency: 0.95, frontShare: 1 },
   rwd: { efficiency: 0.93, frontShare: 0 },
@@ -80,13 +72,13 @@ class Gearbox {
 
   setFinalDrive(ratio) {
     if (!Number.isFinite(ratio)) return;
-    this.finalDrive = clamp(ratio, 2.5, 5);
+    this.finalDrive = clamp(ratio, PHYSICS_CONFIG.gearing.minFinalDrive, PHYSICS_CONFIG.gearing.maxFinalDrive);
     this.recouple();
   }
 
   setGearRatio(ratio) {
     if (!this.gear || !Number.isFinite(ratio)) return;
-    this.ratios[this.gear] = clamp(ratio, 0.5, 5.5);
+    this.ratios[this.gear] = clamp(ratio, PHYSICS_CONFIG.gearing.minRatio, PHYSICS_CONFIG.gearing.maxRatio);
     this.recouple();
   }
 
@@ -97,7 +89,7 @@ class Gearbox {
   }
 
   speedAtRpm(rpm) {
-    return this.ratio ? rpm / RPM_PER_RADIAN * WHEEL_RADIUS / (this.ratio * this.finalDrive) : 0;
+    return this.ratio ? finiteOr(Math.max(0, rpm) / RPM_PER_RADIAN * WHEEL_RADIUS / (this.ratio * this.finalDrive)) : 0;
   }
 
   recouple() {
@@ -106,6 +98,12 @@ class Gearbox {
   }
 
   step(dt, engine, engineTorque, pedal, brake) {
+    dt = physicsDt(dt);
+    if (!dt) return 0;
+    engineTorque = finiteOr(engineTorque);
+    pedal = unitInput(pedal);
+    brake = unitInput(brake);
+    this.speed = clamp(finiteOr(this.speed), 0, PHYSICS_CONFIG.gearing.maxRoadSpeed);
     const { mass, gravity, frontWeight, wheelbase, cgHeight, track } = CHASSIS;
     const { idle, redline, peakTorque, inertia } = engine.config;
     const ratio = this.ratio * this.finalDrive;
@@ -115,9 +113,11 @@ class Gearbox {
     const rearShare = 1 - frontShare;
     const roadShaftSpeed = this.speed * gearing;
     const axleSlip = frontShare * this.front.meanSlip + rearShare * this.rear.meanSlip;
-    const shaftSpeed = Math.max(roadShaftSpeed, Math.min(engine.omega, roadShaftSpeed + axleSlip * gearing));
-    this.inputRpm = shaftSpeed * RPM_PER_RADIAN;
-    this.clutchSlip = ratio ? engine.rpm - this.inputRpm : 0;
+    const tireShaftSpeed = roadShaftSpeed + axleSlip * gearing;
+    const engineOmega = finiteOr(engine.omega);
+    const shaftSpeed = Math.max(roadShaftSpeed, Math.min(engineOmega, tireShaftSpeed));
+    this.inputRpm = tireShaftSpeed * RPM_PER_RADIAN;
+    this.clutchSlip = ratio ? engineOmega * RPM_PER_RADIAN - this.inputRpm : 0;
     this.shiftTime = Math.max(0, this.shiftTime - dt);
     this.time += dt;
 
@@ -148,10 +148,11 @@ class Gearbox {
         : CLUTCH.automatic;
       this.engagement += (target - this.engagement) * (1 - Math.exp(-dt / response));
       // Solve the synchronizing torque, then limit it by the clutch's engagement.
-      const slip = engine.omega - shaftSpeed;
-      const syncTorque = (slip / dt + engineTorque / inertia + roadLoad * gearing / mass) /
+      const slip = engineOmega - shaftSpeed;
+      const syncTorque = (slip / Math.max(dt, CLUTCH.minSolveDt) + engineTorque / inertia + roadLoad * gearing / mass) /
         (1 / inertia + gearing * gripGearing / mass);
-      const capacity = peakTorque * (1.55 + engine.tuning.targetBoost / 145) * this.engagement;
+      const boost = clamp(finiteOr(engine.tuning.targetBoost), 0, 100);
+      const capacity = peakTorque * (CLUTCH.capacity + boost / 145) * this.engagement;
       clutchTorque = clamp(syncTorque, -capacity, brake > 0 && !this.manualClutch ? 0 : capacity);
     } else {
       this.engagement = 0;
@@ -166,7 +167,8 @@ class Gearbox {
     const frontSideForce = this.front.lateral * steerCos + this.front.longitudinal * steerSin;
     const splitTorque = (this.front.right.longitudinal - this.front.left.longitudinal +
       this.rear.right.longitudinal - this.rear.left.longitudinal) * track / 2;
-    const nextSpeed = Math.max(0, this.speed + dt * (forwardForce - roadLoad) / mass);
+    const nextSpeed = clamp(finiteOr(this.speed + dt * (forwardForce - roadLoad) / mass, this.speed),
+      0, PHYSICS_CONFIG.gearing.maxRoadSpeed);
     const actualAcceleration = (nextSpeed - this.speed) / dt;
     this.acceleration += (actualAcceleration - this.acceleration) * (1 - Math.exp(-dt / 0.09));
     this.chassis.step(dt, this.speed, frontSideForce, this.rear.lateral, splitTorque, this.surface.grip);
