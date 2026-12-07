@@ -63,9 +63,9 @@ const PHYSICS_CONFIG = {
   },
   idle: { air: 0.15, gain: 0.85, maxAir: 0.37 },
   limiter: { hysteresisRpm: 170, maxRpmFactor: 3 },
-  stall: { freeIdleFraction: 0.38, loadedIdleFraction: 0.54, engagement: 0.2, maxThrottle: 0.12, delay: 0.06 },
+  stall: { freeIdleFraction: 0.38, loadedIdleFraction: 0.54, manualIdleFraction: 0.64, engagement: 0.2, maxThrottle: 0.12, delay: 0.06 },
   engineBraking: { constant: 0.037, linear: 0.025, quadratic: 0.000035, pumpingBase: 0.020, pumpingRpm: 0.185 },
-  clutch: { bite: 0.14, full: 0.81, manualEngage: 0.045, release: 0.022, automatic: 0.12, capacity: 1.55, minSolveDt: 1e-6 },
+  clutch: { bite: 0.14, full: 0.81, manualEngage: 0.045, quickEngage: 0.012, release: 0.022, automatic: 0.12, capacity: 1.55, minSolveDt: 1e-6 },
   gearing: { minFinalDrive: 2.5, maxFinalDrive: 5, minRatio: 0.5, maxRatio: 5.5, maxRoadSpeed: 250 },
   traction: {
     drivetrains: {
@@ -220,7 +220,9 @@ class Engine {
     }
     const stall = PHYSICS_CONFIG.stall;
     const loadedIdle = gearbox.gear > 0 && gearbox.engagement > stall.engagement && pedal <= stall.maxThrottle;
-    const stallRpm = idle * (loadedIdle ? stall.loadedIdleFraction : stall.freeIdleFraction);
+    let stallFraction = stall.freeIdleFraction;
+    if (loadedIdle) stallFraction = gearbox.manualClutch ? stall.manualIdleFraction : stall.loadedIdleFraction;
+    const stallRpm = idle * stallFraction;
     this.stallTime = this.state === 'running' && rpm < stallRpm ? this.stallTime + dt : 0;
     if (this.stallTime >= stall.delay) this.stall();
     if (this.state === 'running') {
