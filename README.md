@@ -36,7 +36,7 @@ Telemetry shows crankshaft torque after internal friction and before drivetrain 
 
 ## Engine model
 
-`PHYSICS_CONFIG` in `js/engine.js` collects engine curves and inertia, gear ratios and final drive, clutch behavior, rev limits, and thermal thresholds. The simulator caps each elapsed update at 0.05 seconds and runs moving physics in smaller fixed steps.
+`PHYSICS_CONFIG` in `js/engine.js` collects engine curves and inertia, gear ratios and final drive, clutch behavior, rev limits, and thermal thresholds. Its `traction` settings cover drivetrain splits, differentials, surface grip and temperature, tire compounds, and smoke thresholds. The simulator caps each elapsed update at 0.05 seconds and runs moving physics in smaller fixed steps.
 
 Each engine has its own torque curve and rotational inertia. Power rises with RPM, peaks before redline, and falls as high-RPM torque drops. Rapid throttle changes briefly affect torque before the intake catches up. The limiter cuts combustion at redline. Sustained high RPM under heavy throttle builds stress and gradually reduces **Engine health**. Sustained heat also reduces available power and can cause damage. Brief revs and normal driving leave health unchanged. A failed engine stops starting. Switching engines resets its condition.
 

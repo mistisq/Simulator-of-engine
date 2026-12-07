@@ -1,22 +1,7 @@
-const ROAD_SURFACES = {
-  dry: { grip: 1, temperature: 26 },
-  cold: { grip: 0.88, temperature: 9 },
-  dusty: { grip: 0.70, temperature: 23 },
-  smooth: { grip: 0.78, temperature: 24 },
-  wet: { grip: 0.58, temperature: 17 },
-};
-const TIRE_PACKAGES = {
-  touring: { width: 195, grip: 0.91, thermalMass: 0.84 },
-  street: { width: 225, grip: 1.03, thermalMass: 1 },
-  sport: { width: 265, grip: 1.16, thermalMass: 1.24 },
-};
-const TRACTION_ASSIST = { off: 0, sport: 0.52, on: 1 };
-const TIRE_MODEL = {
-  peakRatio: 0.13, peakAngle: 0.105, slideGrip: 0.75, maxSlip: 25,
-  spinUp: 0.12, spinDown: 0.080, heatCapacity: 245, cooling: 0.13,
-  smokeTemperature: 70, smokeSlip: 1.4, smokeWatts: 8000, maxPuffsPerSecond: 45,
-  puffLifetime: 1.28, maxPuffsPerAxle: 60,
-};
+const {
+  surfaces: ROAD_SURFACES, compounds: TIRE_PACKAGES, assist: TRACTION_ASSIST,
+  tire: TIRE_MODEL, smoke: TIRE_SMOKE,
+} = PHYSICS_CONFIG.traction;
 
 // Smooth grip peak and a lower sliding plateau for high slip ratios or angles.
 function gripCurve(normalizedSlip) {
@@ -41,7 +26,7 @@ class Tire {
     const warmGrip = 1 + 0.045 * clamp((this.temperature - 25) / 40, -1, 1) -
       0.10 * clamp((this.temperature - 108) / 75, 0, 1);
     const widthGrip = 1 + 0.18 * (compound.width / 225 - 1);
-    this.slipReference = Math.max(4.5, speed);
+    this.slipReference = Math.max(TIRE_MODEL.minSlipSpeedReference, speed);
     const ratio = this.slip / this.slipReference;
     const slide = gripCurve(Math.max(1, ratio / TIRE_MODEL.peakRatio));
     const peak = load * surface.grip * compound.grip * widthGrip;
@@ -72,32 +57,34 @@ class Tire {
     if (this.slip < 0.001) this.slip = 0;
     this.spinDistance += this.slip * dt;
 
-    const slipPower = positiveForce > 0 ? contact * Math.max(0, this.slip - peakSpeed * 0.45) : 0;
+    // A free-rolling tire may have residual slip or cornering heat, but no drive power.
+    const slipPower = contact * Math.max(0, this.slip - peakSpeed * 0.45);
     const corneringPower = Math.abs(this.lateral * this.angle) * speed;
     const cooling = (model.cooling + speed * 0.003) * (this.temperature - surface.temperature);
     this.temperature = clamp(this.temperature +
       dt * ((slipPower + corneringPower) / (model.heatCapacity * compound.thermalMass) - cooling),
-      Math.min(this.temperature, surface.temperature), 230);
+      Math.min(this.temperature, surface.temperature), model.maxTemperature);
     this.updateSmoke(dt, time, distance, slipPower);
     this.longitudinal = requestedForce < 0 ? Math.max(requestedForce, -limit) : contact;
   }
 
-  updateSmoke(dt, time, distance, power) {
-    const model = TIRE_MODEL;
-    while (this.smoke.length && time - this.smoke[0].time >= model.puffLifetime) this.smoke.shift();
-    const heat = clamp((this.temperature - model.smokeTemperature) / 65, 0, 1);
-    const threshold = Math.max(model.smokeSlip, model.peakRatio * this.slipReference);
-    const slip = clamp((this.slip - threshold) / 7, 0, 1);
-    const energy = clamp(power / model.smokeWatts, 0, 1);
-    const density = heat * slip * energy;
-    if (!density) {
+  updateSmoke(dt, time, distance, driveSlipPower) {
+    const smoke = TIRE_SMOKE;
+    while (this.smoke.length && time - this.smoke[0].time >= smoke.lifetime) this.smoke.shift();
+    const threshold = Math.max(smoke.minSlipSpeed, TIRE_MODEL.peakRatio * this.slipReference);
+    if (!(driveSlipPower > 0 && this.temperature > smoke.minTemperature && this.slip > threshold)) {
       this.emission = 0;
       return;
     }
-    this.emission += dt * density * model.maxPuffsPerSecond;
+
+    const heat = clamp((this.temperature - smoke.minTemperature) / smoke.temperatureRange, 0, 1);
+    const slip = clamp((this.slip - threshold) / smoke.slipSpeedRange, 0, 1);
+    const energy = clamp(driveSlipPower / smoke.fullPowerWatts, 0, 1);
+    const density = heat * slip * energy;
+    this.emission += dt * density * smoke.maxPuffsPerSecond;
     while (this.emission >= 1) {
       this.emission -= 1;
-      if (this.smoke.length < model.maxPuffsPerAxle) {
+      if (this.smoke.length < smoke.maxPuffsPerTire) {
         this.smoke.push({ time, distance, density, index: this.puffIndex++ });
       }
     }
