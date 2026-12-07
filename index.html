@@ -8,6 +8,8 @@
   <link rel="stylesheet" href="styles.css">
   <script defer src="js/engine.js"></script>
   <script defer src="js/tires.js"></script>
+  <script defer src="js/differential.js"></script>
+  <script defer src="js/chassis.js"></script>
   <script defer src="js/gearbox.js"></script>
   <script defer src="js/renderer.js"></script>
   <script defer src="js/car-renderer.js"></script>
@@ -79,6 +81,8 @@
             <div><dt>Road speed</dt><dd><span id="speed">0</span> <small>km/h</small></dd></div>
             <div><dt>Boost</dt><dd><span id="boost">0</span> <small>kPa</small></dd></div>
             <div><dt>Air drag</dt><dd><span id="air-drag">0</span> <small>N</small></dd></div>
+            <div><dt>Engine health</dt><dd><span id="engine-health">100</span> <small>%</small></dd></div>
+            <div><dt>Yaw rate</dt><dd><span id="yaw-rate">0</span> <small>°/s</small></dd></div>
           </dl>
         </section>
 
@@ -159,6 +163,23 @@
                 <label class="control-label selected-ratio" for="selected-ratio">Selected gear ratio
                   <input id="selected-ratio" type="number" min="0.50" max="5.50" step="0.01" disabled>
                 </label>
+                <label class="control-label" for="differential">Axle differential</label>
+                <select id="differential">
+                  <option value="open">Open</option>
+                  <option value="lsd">Limited slip (LSD)</option>
+                </select>
+                <label class="control-label" for="clutch-mode">Clutch</label>
+                <select id="clutch-mode">
+                  <option value="auto">Automatic</option>
+                  <option value="manual">Manual pedal</option>
+                </select>
+                <div class="slider" id="clutch-control" hidden>
+                  <label for="clutch-pedal">Clutch pedal</label>
+                  <output id="clutch-pedal-value" for="clutch-pedal" aria-hidden="true">100%</output>
+                  <input id="clutch-pedal" type="range" min="0" max="100" value="100" aria-describedby="clutch-hint">
+                  <p class="control-hint" id="clutch-hint">100% disconnects the engine. Release toward 0% to engage.</p>
+                </div>
+                <output class="gear-ratio" id="clutch-reading" aria-live="off">Clutch open</output>
                 <button type="button" class="button ratio-reset" id="reset-ratios">Reset ratios</button>
               </div>
             </details>
@@ -171,6 +192,7 @@
                   <option value="cold">Cold asphalt</option>
                   <option value="dusty">Dusty asphalt</option>
                   <option value="smooth">Smooth asphalt</option>
+                  <option value="wet">Wet asphalt</option>
                 </select>
                 <label class="control-label" for="tire-package">Tires</label>
                 <select id="tire-package">
@@ -184,6 +206,13 @@
                   <option value="sport">Sport</option>
                   <option value="on">On</option>
                 </select>
+                <label class="check-control"><input type="checkbox" id="split-grip"> Wet strip under the left tires</label>
+                <label class="check-control"><input type="checkbox" id="stability-control" checked> Stability control (ESP)</label>
+                <div class="slider">
+                  <label for="steering">Steering</label>
+                  <output id="steering-value" for="steering" aria-hidden="true">Center</output>
+                  <input id="steering" type="range" min="-100" max="100" value="0">
+                </div>
                 <div class="tire-readings">
                   <output id="front-tire" aria-live="off"></output>
                   <output id="rear-tire" aria-live="off"></output>

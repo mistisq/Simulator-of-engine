@@ -70,7 +70,8 @@ class CarRenderer {
     const easedLead = previousLead + (targetLead - previousLead) * (1 - Math.exp(-dt / 0.26));
     const lead = Math.abs(easedLead - targetLead) < 0.05 ? targetLead : easedLead;
     this.gearbox = gearbox;
-    const smokeClock = gearbox.front.smoke.length || gearbox.rear.smoke.length
+    const smokeClock = gearbox.front.left.smoke.length || gearbox.front.right.smoke.length ||
+      gearbox.rear.left.smoke.length || gearbox.rear.right.smoke.length
       ? gearbox.time + frameRemainder : null;
     if (canvas.width === width && canvas.height === height &&
       this.distance === distance && this.braking === braking &&
@@ -99,8 +100,10 @@ class CarRenderer {
     ctx.translate(designWidth / 2 - 29 + lead, roadY);
     this.drawCar(distance, gearbox, design, braking, playbackRate, frameRemainder);
     if (smokeClock !== null) {
-      this.drawSmoke(design.rear, gearbox.rear.smoke, smokeClock, distance);
-      this.drawSmoke(design.front, gearbox.front.smoke, smokeClock, distance);
+      for (const axle of ['rear', 'front']) {
+        this.drawSmoke(design[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, -8);
+        this.drawSmoke(design[axle], gearbox[axle].left.smoke, smokeClock, distance, 0);
+      }
     }
   }
 
@@ -265,7 +268,7 @@ class CarRenderer {
     return sprite;
   }
 
-  drawSmoke(axle, particles, time, distance) {
+  drawSmoke(axle, particles, time, distance, depth) {
     const { ctx } = this;
     if (!particles.length) return;
     const sprite = this.smokeLayer();
@@ -274,7 +277,7 @@ class CarRenderer {
       if (age <= 0 || age >= TIRE_MODEL.puffLifetime) continue;
       const fade = Math.min(age / 0.08, 1) * (1 - age / TIRE_MODEL.puffLifetime);
       const x = axle - 8 + (puff.distance - distance) * 9 - age * (26 + (puff.index % 3) * 10);
-      const y = -5 - age * (20 + (puff.index % 4) * 12);
+      const y = depth - 5 - age * (20 + (puff.index % 4) * 12);
       const radius = 10 + age * 32;
       ctx.globalAlpha = fade * (0.28 + puff.density * 0.62);
       ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
@@ -301,7 +304,7 @@ class CarRenderer {
 
     const radius = design.wheel;
     for (const axle of ['rear', 'front']) {
-      const { slip, spinDistance } = gearbox[axle];
+      const { slip, spinDistance } = gearbox[axle].left;
       const rotation = ((distance + spinDistance + slip * frameRemainder) / WHEEL_RADIUS) % TAU;
       const wheelSpeed = gearbox.speed + slip;
       // Fade the spokes before frame-rate aliasing makes them look like they reverse.

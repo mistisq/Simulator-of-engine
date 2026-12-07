@@ -203,3 +203,8 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 .ratio-reset:hover { background: #3a2c2d; }
 
 .tire-readings { display: grid; gap: 2px; padding-top: 4px; color: var(--muted); font: .72rem/1.5 ui-monospace, monospace; }
+
+.check-control { display: flex; align-items: center; gap: 7px; min-height: 36px; color: var(--muted); font-size: .79rem; }
+.check-control input { accent-color: var(--accent); }
+#clutch-hint { grid-column: 1 / -1; }
+.status:is([data-state="hot"], [data-state="failed"]) { color: var(--exhaust); }
