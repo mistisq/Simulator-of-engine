@@ -6,7 +6,7 @@ An interactive four-stroke engine simulator built with HTML5 Canvas, CSS, Vanill
 
 Open `index.html` in a modern browser. For GitHub Pages, choose **Settings → Pages → Deploy from a branch** and select `main` and `/ (root)` after merging.
 
-1. Choose an engine and select **Start engine**. In **N** (neutral), the engine revs freely. Select **1** and raise the throttle to move, then upshift as speed increases. The Inline-3, Inline-4, Inline-6, and V8 use 5-, 6-, 7-, and 8-speed gearboxes respectively. They each have their own gear ratios, final drive, and shift timing. The clutch engages automatically after each shift. It waits to engage a lower gear if road speed would push the engine past its rev limit.
+1. Choose an engine and select **Start engine**. In **N** (neutral), the engine revs freely. Select **1** and raise the throttle to move, then upshift as speed increases. The Inline-3, Inline-4, Inline-6, and V8 use 5-, 6-, 7-, and 8-speed gearboxes respectively. They each have their own gear ratios, final drive, and shift timing. The clutch engages automatically after each shift by default. It waits to engage a lower gear if road speed would push the engine past its rev limit.
 2. Use **Brake** to slow the car at the wheels, including in neutral or with the ignition off. Braking takes priority over throttle.
 3. Select **Sound off** to enable synthesized audio. Sound starts muted.
 4. Select **Car view** to switch between the engine cutaway and a side view of the moving car. Both views share the same controls. Each engine has its own illustrated car profile with animated wheels. The car moves with road speed, so revving in neutral leaves it stationary. A full-throttle launch can spin the driven tires when engine torque exceeds available grip. Smoke builds on the slipping axle only after its tires heat up.
@@ -29,24 +29,32 @@ Air drag uses an estimated drag coefficient and frontal area for each car. It ri
 
 The animation follows your display refresh rate and smooths motion between physics steps. Actual FPS depends on your display, browser, and device.
 
-Telemetry shows crankshaft torque after internal friction and before drivetrain load. Horsepower is derived from torque and shaft speed. Coolant starts at 22 °C, warms with combustion, and cools with airflow and after shutdown.
+Telemetry shows crankshaft torque after internal friction and before drivetrain load. Negative torque on overrun shows engine braking. Horsepower is derived from torque and shaft speed. Coolant starts at 22 °C, warms with combustion, and cools with airflow and after shutdown.
+
+## Engine model
+
+Each engine has its own torque curve and rotational inertia. Power rises with RPM, peaks before redline, and falls as high-RPM torque drops. Rapid throttle changes briefly affect torque before the intake catches up. The limiter cuts combustion at redline. Sustained heat reduces available power and can degrade **Engine health**. A failed engine stops starting. Switching engines resets its condition.
 
 ## Transmission setup
 
 Choose RWD, FWD, or AWD to change which wheels are driven, how much force reaches the road, and how much power the drivetrain absorbs. Shorter gearing (a higher numerical ratio) increases wheel torque and reaches the rev limit at a lower road speed in the same gear. The gearbox readout shows that theoretical speed, which can differ from the speed the car can actually reach under drag.
 
-Open **Transmission setup** to adjust final drive or edit the selected forward gear. Ratio edits stay with that engine for the current session. **Reset ratios** restores the current engine’s defaults.
+Open **Transmission setup** to adjust final drive or edit the selected forward gear. Ratio edits stay with that engine for the current session. **Reset ratios** restores the current engine’s defaults. Choose **Manual pedal** to use the clutch slider. At 100% the engine is disconnected. Releasing the pedal toward 0% engages it. Dropping the clutch at low engine speed can stall it. The clutch readout shows engagement and the speed difference across the clutch in RPM.
 
 ## Tires and traction
 
-The simulator estimates front and rear grip separately. Acceleration loads the rear axle and unloads the front. RWD sends torque to the rear, FWD sends it to the front, and AWD distributes it according to the adjustable front torque share. On a high-grip surface a launch can come away cleanly. With enough torque and low grip, both AWD axles can spin and smoke.
+Each tire has its own grip, slip, and temperature. Weight moves between axles under acceleration and braking and across the car while steering. Cornering and acceleration share available grip. **Road surface** includes dry, cold, dusty, smooth, and wet asphalt. The tire presets vary compound, width, and thermal mass.
 
-**Tires and traction** lets you change surface, tire width and compound (as presets), and traction control. Traction control reduces throttle and applies a modeled brake intervention on a spinning driven axle. Tire heat rises with slip speed and contact force. It cools toward the surface temperature, and smoke density follows accumulated heat and friction power. This is a simplified straight-line model.
+An open differential sends equal torque to both wheels on an axle. A limited-slip differential can bias torque toward the tire with more grip and resist a difference in wheel speed. Enable **Wet strip under the left tires** to compare them on a mixed surface. AWD has an adjustable front torque share.
+
+**Traction control** reduces throttle and applies a modeled brake intervention to spinning driven wheels. **Stability control (ESP)** counteracts excess yaw and adds a braking cost. Set **Steering** and watch yaw rate in the telemetry. Smoke builds only where a driven tire is spinning and hot enough. Car view remains a side view of a simplified flat-road model.
 
 ## Source
 
 - `js/engine.js` handles four-stroke timing, crankshaft dynamics, and coolant temperature.
-- `js/tires.js` models per-axle grip, tire heat, and smoke emission.
+- `js/tires.js` models combined grip, slip, tire heat, and smoke emission per tire.
+- `js/differential.js` splits torque across each axle.
+- `js/chassis.js` models steering, lateral slip, yaw, and stability control.
 - `js/gearbox.js` models gear ratios, clutch engagement, wheel braking, and road speed.
 - `js/renderer.js` draws the cutaway and stroke indicators.
 - `js/car-renderer.js` draws the car, road, wheels, and brake lights.

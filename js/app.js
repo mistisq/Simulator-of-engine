@@ -9,6 +9,8 @@
   const response = byId('response');
   const boost = byId('boost');
   const airDrag = byId('air-drag');
+  const engineHealth = byId('engine-health');
+  const yawRate = byId('yaw-rate');
   const engineHeading = byId('engine-heading');
   const slowButton = byId('slow-motion');
   const throttle = byId('throttle');
@@ -40,6 +42,13 @@
   const roadSurface = byId('road-surface');
   const tirePackage = byId('tire-package');
   const tractionAssist = byId('traction-assist');
+  const differential = byId('differential');
+  const clutchMode = byId('clutch-mode');
+  const clutchPedal = byId('clutch-pedal');
+  const clutchReading = byId('clutch-reading');
+  const splitGrip = byId('split-grip');
+  const stabilityControl = byId('stability-control');
+  const steering = byId('steering');
   const frontTire = byId('front-tire');
   const rearTire = byId('rear-tire');
   const finalDrive = byId('final-drive');
@@ -49,7 +58,7 @@
   const gaugeMax = 8000;
   const statusLabels = {
     off: 'Ignition off', starting: 'Starting', running: 'Running',
-    limiting: 'Rev limiter active', stalled: 'Stalled',
+    limiting: 'Rev limiter active', stalled: 'Stalled', hot: 'Heat limiting power', failed: 'Engine failed',
   };
   let limiterDisplay = 0;
   let engine;
@@ -88,7 +97,10 @@
     gearbox = new Gearbox(TRANSMISSIONS[configuration.value], VEHICLE_AERODYNAMICS[configuration.value]);
     gearbox.setDrive(DRIVETRAINS[driveLayout.value]);
     applyTraction();
-    gearbox.front.temperature = gearbox.rear.temperature = gearbox.surface.temperature;
+    for (const axle of [gearbox.front, gearbox.rear]) {
+      axle.left.temperature = gearbox.splitGrip ? ROAD_SURFACES.wet.temperature : gearbox.surface.temperature;
+      axle.right.temperature = gearbox.surface.temperature;
+    }
     const saved = transmissionEdits.get(configuration.value);
     if (saved) {
       gearbox.ratios = [...saved.ratios];
@@ -123,9 +135,17 @@
     reading(speed, gearbox.speed * 3.6);
     reading(boost, engine.boost);
     reading(airDrag, gearbox.aeroDrag);
+    reading(engineHealth, engine.health * 100);
+    reading(yawRate, gearbox.chassis.yawRate * 180 / Math.PI);
+    const clutchText = 'Clutch ' + numbers.format(gearbox.engagement * 100) + '% engaged · Slip ' +
+      numbers.format(Math.abs(gearbox.clutchSlip)) + ' RPM · Input ' + numbers.format(gearbox.inputRpm) + ' RPM';
+    if (clutchReading.value !== clutchText) clutchReading.value = clutchText;
     showTire(frontTire, 'Front', gearbox.front);
     showTire(rearTire, 'Rear', gearbox.rear);
-    const state = engine.state === 'running' && limiterDisplay > 0 ? 'limiting' : engine.state;
+    let state = engine.state;
+    if (state === 'running' && limiterDisplay > 0) state = 'limiting';
+    else if (state === 'running' && engine.derating < 1) state = 'hot';
+    ignition.disabled = state === 'failed';
     if (state !== status.dataset.state) {
       status.dataset.state = state;
       status.textContent = statusLabels[state];
@@ -198,7 +218,8 @@
     slowButton.setAttribute('aria-pressed', String(slowMotion));
   });
   function showTire(output, axle, tire) {
-    const text = axle + ' ' + numbers.format(tire.temperature) + ' °C · Slip ' + tire.slip.toFixed(1) + ' m/s';
+    const text = axle + ' ' + numbers.format(tire.temperature) + ' °C · L/R ' +
+      tire.left.slip.toFixed(1) + '/' + tire.right.slip.toFixed(1) + ' m/s';
     if (output.value !== text) output.value = text;
   }
 
@@ -206,6 +227,20 @@
     gearbox.surface = ROAD_SURFACES[roadSurface.value];
     gearbox.tires = TIRE_PACKAGES[tirePackage.value];
     gearbox.assist = TRACTION_ASSIST[tractionAssist.value];
+    gearbox.differential = DIFFERENTIALS[differential.value];
+    gearbox.splitGrip = splitGrip.checked;
+    gearbox.chassis.stability = stabilityControl.checked;
+    gearbox.chassis.steering = steering.valueAsNumber / 100;
+    const direction = gearbox.chassis.steering < 0 ? 'Left' : 'Right';
+    const steeringText = gearbox.chassis.steering === 0 ? 'Center' : direction + ' ' + Math.abs(steering.valueAsNumber) + '%';
+    byId('steering-value').value = steeringText;
+    steering.setAttribute('aria-valuetext', steeringText);
+    gearbox.manualClutch = clutchMode.value === 'manual';
+    gearbox.clutchPedal = clutchPedal.valueAsNumber / 100;
+    byId('clutch-control').hidden = !gearbox.manualClutch;
+    const pedalText = clutchPedal.value + '%';
+    byId('clutch-pedal-value').value = pedalText;
+    clutchPedal.setAttribute('aria-valuetext', pedalText);
     gearbox.awdFrontShare = awdBias.valueAsNumber / 100;
     const split = awdBias.value + '%';
     byId('awd-bias-value').value = split;
@@ -235,7 +270,14 @@
   }
 
   awdBias.addEventListener('input', applyTraction);
-  for (const control of [roadSurface, tirePackage, tractionAssist]) {
+  steering.addEventListener('input', applyTraction);
+  clutchPedal.addEventListener('input', applyTraction);
+  clutchMode.addEventListener('change', () => {
+    clutchPedal.value = '100';
+    gearbox.recouple();
+    applyTraction();
+  });
+  for (const control of [roadSurface, tirePackage, tractionAssist, differential, splitGrip, stabilityControl]) {
     control.addEventListener('change', applyTraction);
   }
   driveLayout.addEventListener('change', () => {

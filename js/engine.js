@@ -7,22 +7,30 @@ const ENGINE_CONFIGS = {
   inline3: {
     name: 'Inline-3', firingOrder: [1, 2, 3], idle: 900, redline: 6600,
     inertia: 0.16, peakTorque: 144, torqueRipple: 0.16,
+    curve: [[0, .39], [.22, .68], [.46, .96], [.59, 1], [.83, .90], [1, .64]],
   },
   inline4: {
     name: 'Inline-4', firingOrder: [1, 3, 4, 2], idle: 850, redline: 6900,
     inertia: 0.22, peakTorque: 205, torqueRipple: 0.12,
+    curve: [[0, .40], [.21, .63], [.48, .93], [.64, 1], [.86, .90], [1, .67]],
   },
   inline6: {
     name: 'Inline-6', firingOrder: [1, 5, 3, 6, 2, 4], idle: 750, redline: 7200,
     inertia: 0.32, peakTorque: 320, torqueRipple: 0.08,
+    curve: [[0, .42], [.20, .66], [.45, .91], [.60, 1], [.86, .92], [1, .68]],
   },
   v8: {
     name: '90° cross-plane V8', firingOrder: [1, 8, 7, 2, 6, 5, 4, 3], idle: 700, redline: 6500,
     inertia: 0.43, peakTorque: 540, torqueRipple: 0.06,
+    curve: [[0, .48], [.18, .73], [.40, .95], [.53, 1], [.81, .95], [1, .65]],
     banks: [[1, 3, 5, 7], [2, 4, 6, 8]],
   },
 };
 const AMBIENT_TEMPERATURE = 22;
+const ENGINE_THERMALS = {
+  thermostat: 86, derateAt: 108, fullDerateAt: 143, damageAt: 123,
+  thermalDamageRate: 0.105, overRevDamageRate: 0.85,
+};
 const TUNING_PRESETS = {
   stock: { induction: 'na', targetBoost: 0, response: 50, sport: false },
   sport: { induction: 'na', targetBoost: 0, response: 82, sport: true },
@@ -30,17 +38,16 @@ const TUNING_PRESETS = {
   supercharged: { induction: 'supercharged', targetBoost: 45, response: 75, sport: false },
 };
 
-// Typical normalized full-throttle torque for a naturally aspirated engine.
-const TORQUE_CURVE = [[0, 0.42], [0.15, 0.66], [0.36, 0.89], [0.57, 1], [0.8, 0.89], [1.05, 0.65]];
-function torqueFactor(speed) {
-  for (let i = 1; i < TORQUE_CURVE.length; i++) {
-    const [endSpeed, end] = TORQUE_CURVE[i];
+// The curve stores the fraction of peak torque at each fraction of redline.
+function torqueFactor(curve, speed) {
+  for (let i = 1; i < curve.length; i++) {
+    const [endSpeed, end] = curve[i];
     if (speed <= endSpeed) {
-      const [startSpeed, start] = TORQUE_CURVE[i - 1];
+      const [startSpeed, start] = curve[i - 1];
       return start + (end - start) * (speed - startSpeed) / (endSpeed - startSpeed);
     }
   }
-  return TORQUE_CURVE[TORQUE_CURVE.length - 1][1];
+  return curve[curve.length - 1][1];
 }
 
 class Engine {
@@ -63,9 +70,16 @@ class Engine {
     this.temperature = AMBIENT_TEMPERATURE;
     this.tuning = TUNING_PRESETS.stock;
     this.boost = 0;
+    this.health = 1;
+    this.lastThrottle = 0;
+    this.tipIn = 0;
   }
 
   get rpm() { return this.omega * RPM_PER_RADIAN; }
+  get derating() {
+    const { derateAt, fullDerateAt } = ENGINE_THERMALS;
+    return 1 - 0.45 * clamp((this.temperature - derateAt) / (fullDerateAt - derateAt), 0, 1);
+  }
   get horsepower() { return this.torque * this.omega / 745.7; }
 
   cyclePhase(cylinder, angle = this.angle) {
@@ -74,6 +88,7 @@ class Engine {
   }
 
   toggleIgnition() {
+    if (!this.health) return;
     this.ignition = !this.ignition;
     this.limiting = false;
     this.starterTime = 0;
@@ -81,10 +96,15 @@ class Engine {
   }
 
   step(dt, throttle, brake, gearbox) {
-    throttle = brake > 0 ? 0 : throttle * gearbox.throttleScale;
-    const { idle, redline, peakTorque, inertia, torqueRipple } = this.config;
+    const pedal = brake > 0 ? 0 : throttle;
+    throttle = pedal * gearbox.throttleScale;
+    const { idle, redline, peakTorque, inertia, torqueRipple, curve } = this.config;
     const rpm = this.rpm;
-    const idleAir = clamp(0.12 + (idle - rpm) / idle * 0.62, 0, 0.32);
+    const idleAir = clamp(0.15 + (idle - rpm) / idle * 0.85, 0, 0.37);
+    // Rapid tip-in briefly outruns fuel delivery at low RPM.
+    const opening = Math.max(0, pedal - this.lastThrottle);
+    this.tipIn = clamp(this.tipIn * Math.exp(-dt / 0.085) + opening, 0, 1);
+    this.lastThrottle = pedal;
     const airTarget = this.ignition ? idleAir + throttle * (1 - idleAir) : 0;
     const { induction, targetBoost, response, sport } = this.tuning;
     const responseTime = 0.23 - response * 0.0018;
@@ -95,7 +115,7 @@ class Engine {
       if (rpm >= idle * 0.72) this.state = 'running';
       else if (this.starterTime > 1.8) this.stall();
     }
-    if (this.state === 'running' && rpm < idle * 0.38) this.stall();
+    if (this.state === 'running' && rpm < idle * (gearbox.engagement > 0.2 ? 0.49 : 0.38)) this.stall();
     if (this.state === 'running') {
       // Hysteresis gives the fuel-cut limiter room to recover before re-firing.
       this.limiting = rpm >= (this.limiting ? redline - 170 : redline);
@@ -111,15 +131,19 @@ class Engine {
     this.boost += (requestedBoost - this.boost) * (1 - Math.exp(-dt / boostResponse));
     const boostGain = this.boost / 135;
     const sportGain = sport ? 0.09 * clamp(rpm / redline, 0, 1) : 0;
-    const generated = firing ? this.air * peakTorque * torqueFactor(rpm / redline) * (1 + boostGain + sportGain) : 0;
+    const tipInLoss = 0.62 * this.tipIn * clamp(1 - (rpm - idle) / 2600, 0, 1);
+    const output = (1 - tipInLoss) * this.derating * (0.5 + 0.5 * this.health);
+    const generated = firing ? this.air * peakTorque * torqueFactor(curve, rpm / redline) *
+      (1 + boostGain + sportGain) * output : 0;
     const starter = this.state === 'starting' ? peakTorque * 0.34 : 0;
     const blowerLoss = induction === 'supercharged' ? this.boost * 0.12 : 0;
-    const friction = peakTorque * 0.046 + 0.025 * this.omega + 0.000035 * this.omega ** 2 + blowerLoss;
+    const pumping = peakTorque * (0.020 + 0.185 * clamp(rpm / redline, 0, 1.25)) * (1 - this.air) ** 2;
+    const friction = peakTorque * 0.037 + 0.025 * this.omega + 0.000035 * this.omega ** 2 + blowerLoss + pumping;
     const pulse = 1 + torqueRipple * Math.cos(this.angle * this.cylinders.length / 2 - 1);
     const previousOmega = this.omega;
     // Net torque divided by inertia gives angular acceleration in rad/s².
     const engineTorque = starter + generated * pulse - friction;
-    const clutchTorque = gearbox.step(dt, this, engineTorque, throttle, brake);
+    const clutchTorque = gearbox.step(dt, this, engineTorque, pedal, brake);
     const netTorque = engineTorque - clutchTorque;
     this.omega = Math.max(0, this.omega + dt * netTorque / inertia);
     const advance = dt * (previousOmega + this.omega) / 2;
@@ -130,13 +154,28 @@ class Engine {
     }
     this.angle = (this.angle + advance) % CYCLE;
     this.combustion = firing ? this.air : 0;
-    this.torque += (Math.max(0, generated - friction) - this.torque) * (1 - Math.exp(-dt / 0.11));
+    const shaftTorque = this.omega > 1 ? generated - friction : 0;
+    this.torque += (shaftTorque - this.torque) * (1 - Math.exp(-dt / 0.11));
+    this.updateTemperature(dt, generated / peakTorque, rpm / redline, gearbox.speed);
+  }
 
-    // The thermostat gradually opens above 86 °C. Road speed increases radiator airflow.
-    const heat = (firing ? 0.9 + 2.8 * generated / peakTorque : 0) + 0.55 * rpm / redline;
-    const passiveCooling = 0.003 * (this.temperature - AMBIENT_TEMPERATURE);
-    const radiatorCooling = Math.max(0, this.temperature - 86) * (0.12 + 0.006 * gearbox.speed);
-    this.temperature = Math.max(AMBIENT_TEMPERATURE, this.temperature + dt * (heat - passiveCooling - radiatorCooling));
+  updateTemperature(dt, load, rpmFraction, speed) {
+    const model = ENGINE_THERMALS;
+    const running = this.state === 'running';
+    const heat = running ? 0.62 + load * (2.5 + 3.8 * rpmFraction ** 2) + 3.5 * rpmFraction ** 3 : 0;
+    const convection = 0.003 * (this.temperature - AMBIENT_TEMPERATURE);
+    const radiator = Math.max(0, this.temperature - model.thermostat) * (0.093 + 0.0024 * speed);
+    this.temperature = Math.max(AMBIENT_TEMPERATURE, this.temperature + dt * (heat - convection - radiator));
+
+    const overheat = running ? clamp((this.temperature - model.damageAt) / 35, 0, 1.5) : 0;
+    const overRev = Math.max(0, rpmFraction - 1.055);
+    this.health = Math.max(0, this.health - dt *
+      (overheat ** 2 * model.thermalDamageRate + overRev ** 2 * model.overRevDamageRate));
+    if (!this.health) {
+      this.ignition = false;
+      this.limiting = false;
+      this.state = 'failed';
+    }
   }
 
   stall() {
