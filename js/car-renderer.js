@@ -81,7 +81,7 @@ class CarRenderer {
     this.bodies = new WeakMap();
   }
 
-  draw(gearbox, brake, design, playbackRate, now, frameRemainder = 0) {
+  draw(gearbox, brake, design, playbackRate, frameRemainder = 0) {
     const { canvas, ctx } = this;
     const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const width = Math.round(canvas.clientWidth * ratio);
@@ -89,24 +89,15 @@ class CarRenderer {
     if (!width || !height) return;
     const braking = brake > 0;
     const distance = gearbox.distance + gearbox.speed * frameRemainder;
-    const travel = distance * 9;
-    const targetLead = Math.min(travel, gearbox.speed * 4, 58);
-    const dt = Math.min((now - (this.lastFrame ?? now)) / 1000, 0.05);
-    this.lastFrame = now;
-    const previousLead = this.gearbox === gearbox ? this.lead : targetLead;
-    const easedLead = previousLead + (targetLead - previousLead) * (1 - Math.exp(-dt / 0.26));
-    const lead = Math.abs(easedLead - targetLead) < 0.05 ? targetLead : easedLead;
-    this.gearbox = gearbox;
     const smokeClock = gearbox.front.left.smoke.length || gearbox.front.right.smoke.length ||
       gearbox.rear.left.smoke.length || gearbox.rear.right.smoke.length
       ? gearbox.time + frameRemainder : null;
     if (canvas.width === width && canvas.height === height &&
       this.distance === distance && this.braking === braking &&
-      this.design === design && this.playbackRate === playbackRate && this.lead === lead &&
+      this.design === design && this.playbackRate === playbackRate &&
       this.smokeClock === smokeClock) return;
     this.distance = distance;
     this.smokeClock = smokeClock;
-    this.lead = lead;
     this.braking = braking;
     this.design = design;
     this.playbackRate = playbackRate;
@@ -120,16 +111,18 @@ class CarRenderer {
     const designHeight = height / scale;
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const roadY = designHeight / 2 + 55;
-    const cameraTravel = travel - lead;
-    this.drawLandscape(designWidth, designHeight, roadY, cameraTravel);
-    this.drawRoad(designWidth, designHeight, roadY, cameraTravel);
+    // A freely rolling tire moves one drawn circumference each revolution.
+    const unitsPerMeter = design.wheel / WHEEL_RADIUS;
+    const travel = distance * unitsPerMeter;
+    this.drawLandscape(designWidth, designHeight, roadY, travel);
+    this.drawRoad(designWidth, designHeight, roadY, travel, unitsPerMeter);
 
-    ctx.translate(designWidth / 2 - 29 + lead, roadY);
+    ctx.translate(designWidth / 2, roadY);
     this.drawCar(distance, gearbox, design, braking, playbackRate, frameRemainder);
     if (smokeClock !== null) {
       for (const axle of ['rear', 'front']) {
-        this.drawSmoke(design[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, -8);
-        this.drawSmoke(design[axle], gearbox[axle].left.smoke, smokeClock, distance, 0);
+        this.drawSmoke(design[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, unitsPerMeter, -8);
+        this.drawSmoke(design[axle], gearbox[axle].left.smoke, smokeClock, distance, unitsPerMeter, 0);
       }
     }
   }
@@ -259,7 +252,7 @@ class CarRenderer {
     }
   }
 
-  drawRoad(width, height, y, travel) {
+  drawRoad(width, height, y, travel, unitsPerMeter) {
     const { ctx } = this;
     const road = ctx.createLinearGradient(0, y - 10, 0, y + 72);
     road.addColorStop(0, '#564446');
@@ -274,9 +267,10 @@ class CarRenderer {
     ctx.fillStyle = '#ba94754d';
     ctx.fillRect(0, y + 53, width, 1);
     ctx.fillStyle = '#c5a18b60';
-    for (let x = -(travel % 86); x < width; x += 86) {
-      ctx.fillRect(x, y + 37, 41, 2);
-      ctx.fillRect(x + 51, y - 20, 2, 8);
+    const spacing = 8 * unitsPerMeter;
+    for (let x = -(travel % spacing); x < width; x += spacing) {
+      ctx.fillRect(x, y + 37, 3 * unitsPerMeter, 2);
+      ctx.fillRect(x + 4 * unitsPerMeter, y - 20, 2, 8);
     }
   }
 
@@ -295,7 +289,7 @@ class CarRenderer {
     return sprite;
   }
 
-  drawSmoke(axle, particles, time, distance, depth) {
+  drawSmoke(axle, particles, time, distance, unitsPerMeter, depth) {
     const { ctx } = this;
     if (!particles.length) return;
     const sprite = this.smokeLayer();
@@ -303,7 +297,7 @@ class CarRenderer {
       const age = time - puff.time;
       if (age <= 0 || age >= TIRE_SMOKE.lifetime) continue;
       const fade = Math.min(age / 0.08, 1) * (1 - age / TIRE_SMOKE.lifetime);
-      const x = axle - 8 + (puff.distance - distance) * 9 - age * (26 + (puff.index % 3) * 10);
+      const x = axle - 8 + (puff.distance - distance) * unitsPerMeter - age * (26 + (puff.index % 3) * 10);
       const y = depth - 5 - age * (20 + (puff.index % 4) * 12);
       const radius = 10 + age * 32;
       ctx.globalAlpha = fade * (0.28 + puff.density * 0.62);

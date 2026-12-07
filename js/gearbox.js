@@ -145,10 +145,13 @@ class Gearbox {
       const autoTarget = Math.max(launch, rolling);
       const manualTarget = clamp((1 - this.clutchPedal - CLUTCH.bite) / (CLUTCH.full - CLUTCH.bite), 0, 1);
       const target = this.manualClutch ? manualTarget : autoTarget;
-      const response = this.manualClutch
-        ? (target < this.engagement ? CLUTCH.release : CLUTCH.manualEngage)
-        : CLUTCH.automatic;
-      this.engagement += (target - this.engagement) * (1 - Math.exp(-dt / response));
+      const gap = target - this.engagement;
+      // A large pedal release applies clutch load faster, while small inputs ease through the bite point.
+      let response = CLUTCH.automatic;
+      if (this.manualClutch) {
+        response = gap < 0 ? CLUTCH.release : CLUTCH.manualEngage + (CLUTCH.quickEngage - CLUTCH.manualEngage) * gap;
+      }
+      this.engagement += gap * (1 - Math.exp(-dt / response));
       // Solve the synchronizing torque, then limit it by the clutch's engagement.
       const slip = engineOmega - shaftSpeed;
       const syncTorque = (slip / Math.max(dt, CLUTCH.minSolveDt) + engineTorque / inertia + roadLoad * gearing / mass) /

@@ -361,7 +361,7 @@
       }
     }
 
-    if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value], slowMotion ? 0.05 : 1, now, accumulator);
+    if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value], slowMotion ? 0.05 : 1, accumulator);
     else renderer.draw(engine, slowMotion, Number(bankPair.value), (engine.angle + engine.omega * accumulator) % CYCLE);
     audio.update(engine);
     const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
