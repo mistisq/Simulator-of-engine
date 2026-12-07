@@ -59,6 +59,8 @@ canvas { display: block; position: absolute; inset: 0; width: 100%; height: 100%
 .tach-value span, .tach-scale, small { color: var(--muted); font-size: .72rem; }
 .tach-value span { font-weight: 700; letter-spacing: .16em; }
 .tach-scale { position: absolute; inset: auto 12% 0; display: flex; justify-content: space-between; font-family: ui-monospace, monospace; }
+.gear-badge { color: var(--muted); font-size: .75rem; }
+.gear-badge output { margin-left: 4px; color: var(--accent); font: 600 .9rem ui-monospace, monospace; }
 .metrics { display: grid; grid-template-columns: 1fr 1fr; margin: 0; border-top: 1px solid var(--line); }
 .metrics div { padding: 10px 18px 12px; }
 .metrics div:nth-child(even) { border-left: 1px solid var(--line); }
@@ -202,7 +204,25 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 .ratio-reset { border: 1px solid #685158; background: var(--panel); color: var(--text); }
 .ratio-reset:hover { background: #3a2c2d; }
 
-.tire-readings { display: grid; gap: 2px; padding-top: 4px; color: var(--muted); font: .72rem/1.5 ui-monospace, monospace; }
+.tire-readings { display: grid; gap: 2px; padding: 8px 18px 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: .75rem; }
+.tire-readings output { color: var(--text); font: .72rem/1.5 ui-monospace, monospace; }
+
+.quick-controls, .assist-controls { display: grid; gap: 6px; }
+.quick-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) minmax(0, 1.2fr); }
+.assist-controls { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.quick-controls .control-label { display: block; margin-bottom: 3px; font-size: .73rem; }
+.quick-controls select { padding: 0 3px; font-size: .78rem; }
+.assist-switch { position: relative; display: grid; min-height: 44px; place-items: center; border: 1px solid #685158; border-radius: 7px; background: #32272a; }
+.assist-switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.assist-switch span { width: 36px; height: 20px; padding: 3px; border-radius: 12px; background: #685158; }
+.assist-switch span::before { display: block; width: 14px; height: 14px; border-radius: 50%; background: var(--text); content: ""; }
+.assist-switch input:checked + span { background: var(--accent); }
+.assist-switch input:checked + span::before { transform: translateX(16px); background: var(--panel); }
+.assist-switch:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (forced-colors: active) {
+  .assist-switch input { position: static; width: auto; height: auto; opacity: 1; }
+  .assist-switch span { display: none; }
+}
 
 .check-control { display: flex; align-items: center; gap: 7px; min-height: 36px; color: var(--muted); font-size: .79rem; }
 .check-control input { accent-color: var(--accent); }
