@@ -161,16 +161,16 @@
                   <option value="lsd">LSD</option>
                 </select>
               </div>
-              <div>
-                <label class="control-label" for="road-surface">Surface</label>
-                <select id="road-surface">
-                  <option value="dry">Dry</option>
-                  <option value="cold">Cold</option>
-                  <option value="dusty">Dusty</option>
-                  <option value="smooth">Smooth</option>
-                  <option value="wet">Wet</option>
-                </select>
-              </div>
+              <fieldset class="surface-picker" id="road-surface">
+                <legend class="control-label">Road surface</legend>
+                <div class="surface-options">
+                  <label><input type="radio" name="road-surface" value="dry" checked><span>Dry</span></label>
+                  <label><input type="radio" name="road-surface" value="cold"><span>Cold</span></label>
+                  <label><input type="radio" name="road-surface" value="dusty"><span>Dusty</span></label>
+                  <label><input type="radio" name="road-surface" value="smooth"><span>Smooth</span></label>
+                  <label><input type="radio" name="road-surface" value="wet"><span>Wet</span></label>
+                </div>
+              </fieldset>
               <div class="assist-controls">
                 <div>
                   <label class="control-label" for="traction-assist">TCS</label>
