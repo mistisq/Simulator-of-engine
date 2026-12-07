@@ -183,7 +183,7 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 .pair-control select { min-height: 44px; padding: 0 9px; border: 1px solid #685158; border-radius: 7px; background: #32272a; color: var(--text); }
 [hidden].pair-control, [hidden].slider { display: none; }
 @media (max-width: 540px) {
-  .stage[data-v8] { min-height: 470px; }
+  .stage[data-banked] { min-height: 470px; }
 }
 
 .gear-ratio { margin: 5px 0 0; color: var(--muted); font: .72rem/1.5 ui-monospace, monospace; }

@@ -1,14 +1,20 @@
 const TRANSMISSIONS = {
   inline3: { ratios: [0, 3.73, 2.05, 1.32, 0.97, 0.76], finalDrive: 4.24, shiftTime: 0.24 },
   inline4: { ratios: [0, 3.54, 2.13, 1.48, 1.12, 0.91, 0.74], finalDrive: 3.9, shiftTime: 0.20 },
+  flat4: { ratios: [0, 3.64, 2.38, 1.76, 1.35, 1.06, 0.82], finalDrive: 4.10, shiftTime: 0.21 },
+  inline5: { ratios: [0, 3.69, 2.15, 1.52, 1.12, 0.90, 0.74], finalDrive: 3.82, shiftTime: 0.19 },
   inline6: { ratios: [0, 4.06, 2.40, 1.65, 1.24, 1, 0.84, 0.69], finalDrive: 3.46, shiftTime: 0.16 },
+  v6: { ratios: [0, 4.21, 2.64, 1.80, 1.38, 1, 0.78, 0.64], finalDrive: 3.56, shiftTime: 0.18 },
   v8: { ratios: [0, 4.56, 2.97, 2.08, 1.69, 1.27, 1, 0.85, 0.65], finalDrive: 3.25, shiftTime: 0.18 },
 };
 // Representative drag coefficients and frontal areas (m²) for each illustrated car.
 const VEHICLE_AERODYNAMICS = {
   inline3: { cd: 0.34, area: 2.15 },
   inline4: { cd: 0.28, area: 2.24 },
+  flat4: { cd: 0.33, area: 2.19 },
+  inline5: { cd: 0.31, area: 2.24 },
   inline6: { cd: 0.26, area: 2.19 },
+  v6: { cd: 0.28, area: 2.26 },
   v8: { cd: 0.32, area: 2.30 },
 };
 const AIR_DENSITY = 1.225; // kg/m³

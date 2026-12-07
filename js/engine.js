@@ -14,16 +14,36 @@ const ENGINE_CONFIGS = {
     inertia: 0.22, peakTorque: 205, torqueRipple: 0.12,
     curve: [[0, .40], [.21, .63], [.48, .93], [.64, 1], [.86, .90], [1, .67]],
   },
+  flat4: {
+    name: 'Flat-4 boxer', firingOrder: [1, 3, 2, 4], idle: 820, redline: 7000,
+    inertia: 0.24, peakTorque: 225, torqueRipple: 0.11, resonanceHz: 105,
+    curve: [[0, .38], [.20, .62], [.46, .90], [.61, 1], [.85, .91], [1, .67]],
+    banks: [[1, 3], [2, 4]], bankDegrees: 180,
+    crankName: 'Boxer crankshaft', crankNote: 'Opposing pistons · Separate pins',
+  },
+  inline5: {
+    name: 'Inline-5', firingOrder: [1, 2, 4, 5, 3], idle: 810, redline: 7100,
+    inertia: 0.27, peakTorque: 280, torqueRipple: 0.10, resonanceHz: 145,
+    curve: [[0, .43], [.21, .65], [.45, .94], [.58, 1], [.85, .91], [1, .67]],
+  },
   inline6: {
     name: 'Inline-6', firingOrder: [1, 5, 3, 6, 2, 4], idle: 750, redline: 7200,
     inertia: 0.32, peakTorque: 320, torqueRipple: 0.08,
     curve: [[0, .42], [.20, .66], [.45, .91], [.60, 1], [.86, .92], [1, .68]],
   },
+  v6: {
+    name: '60° V6', firingOrder: [1, 2, 3, 4, 5, 6], idle: 760, redline: 6800,
+    inertia: 0.31, peakTorque: 350, torqueRipple: 0.09, resonanceHz: 128,
+    curve: [[0, .44], [.20, .70], [.43, .95], [.60, 1], [.84, .91], [1, .66]],
+    banks: [[2, 4, 6], [1, 3, 5]], bankDegrees: 60,
+    crankName: 'Even-fire crankshaft', crankNote: 'Three pairs · Split crankpins',
+  },
   v8: {
     name: '90° cross-plane V8', firingOrder: [1, 8, 7, 2, 6, 5, 4, 3], idle: 700, redline: 6500,
     inertia: 0.43, peakTorque: 540, torqueRipple: 0.06,
     curve: [[0, .48], [.18, .73], [.40, .95], [.53, 1], [.81, .95], [1, .65]],
-    banks: [[1, 3, 5, 7], [2, 4, 6, 8]],
+    banks: [[1, 3, 5, 7], [2, 4, 6, 8]], bankDegrees: 90, sharedPins: true,
+    crankName: 'Cross-plane crankshaft', crankNote: 'Four shared crankpins · 90° apart',
   },
 };
 const AMBIENT_TEMPERATURE = 22;

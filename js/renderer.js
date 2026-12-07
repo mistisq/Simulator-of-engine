@@ -66,14 +66,14 @@ class EngineRenderer {
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
 
-    const v8 = Boolean(engine.config.banks);
+    const banked = Boolean(engine.config.banks);
     const spacing = 105;
-    const compact = engine.cylinders.length === 6 && width < 480;
+    const compact = !banked && engine.cylinders.length > 4 && width < 480;
     const rows = compact ? 2 : 1;
-    const columns = engine.cylinders.length / rows;
-    const stackedV8 = v8 && width < 610;
-    const designWidth = v8 ? (stackedV8 ? 400 : 720) : spacing * columns + 30;
-    const designHeight = v8 ? (stackedV8 ? 500 : 338) : compact ? 430 : 238;
+    const columns = Math.ceil(engine.cylinders.length / rows);
+    const stackedBanks = banked && width < 610;
+    const designWidth = banked ? (stackedBanks ? 400 : 720) : spacing * columns + 30;
+    const designHeight = banked ? (stackedBanks ? 500 : 338) : compact ? 430 : 238;
     const scale = Math.min(width / designWidth, height / designHeight, 1.45);
 
     ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
@@ -81,8 +81,8 @@ class EngineRenderer {
     ctx.translate((width - designWidth * scale) / 2, (height - designHeight * scale) / 2);
     ctx.scale(scale, scale);
 
-    if (v8) {
-      this.drawV8(engine, active, slowMotion, pair, stackedV8);
+    if (banked) {
+      this.drawBanked(engine, active, slowMotion, pair, stackedBanks);
       return;
     }
     for (let row = 0; row < rows; row++) {
@@ -106,11 +106,12 @@ class EngineRenderer {
 
   drawInline(engine, offset, columns, spacing, y, active, slowMotion) {
     const { ctx } = this;
-    const start = 15 + spacing / 2;
-    const end = start + (columns - 1) * spacing;
+    const count = Math.min(columns, engine.cylinders.length - offset);
+    const start = 15 + spacing / 2 + (columns - count) * spacing / 2;
+    const end = start + (count - 1) * spacing;
     this.rail(start - 38, y, end + 38, y, 16, '#49403b', '#8c7765');
     this.rail(start - 31, y - 130, end + 31, y - 130, 20, '#463632', '#806253');
-    for (let column = 0; column < columns; column++) {
+    for (let column = 0; column < count; column++) {
       const cylinder = engine.cylinders[offset + column];
       const phase = engine.cyclePhase(cylinder, this.lastAngle);
       ctx.save();
@@ -121,12 +122,13 @@ class EngineRenderer {
     }
   }
 
-  drawV8(engine, active, slowMotion, selected, stacked) {
+  drawBanked(engine, active, slowMotion, selected, stacked) {
     const { ctx } = this;
-    const [left, right] = engine.config.banks;
+    const { banks: [left, right], bankDegrees } = engine.config;
+    selected = clamp(selected, 0, left.length - 1);
     const x = stacked ? 200 : 207;
     const y = stacked ? 208 : 234;
-    const bankAngle = Math.PI / 4;
+    const bankAngle = bankDegrees * Math.PI / 360;
     const first = engine.cylinders[left[selected] - 1];
     const second = engine.cylinders[right[selected] - 1];
     const phase = engine.cyclePhase(first, this.lastAngle);
@@ -134,16 +136,17 @@ class EngineRenderer {
     ctx.fillStyle = '#e7c9a6';
     ctx.textAlign = 'center';
     ctx.font = '700 17px system-ui, sans-serif';
-    ctx.fillText('90° front cutaway', x, stacked ? 31 : 36);
+    ctx.fillText(bankDegrees + '° front cutaway', x, stacked ? 31 : 36);
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.scale(1.2, 1.2);
+    const cutawayScale = bankDegrees === 180 ? 1.02 : 1.2;
+    ctx.scale(cutawayScale, cutawayScale);
     ctx.strokeStyle = '#685045';
     ctx.lineWidth = 2;
     ctx.setLineDash([3, 5]);
     ctx.beginPath();
-    ctx.arc(0, 0, 89, -Math.PI * 0.75, -Math.PI * 0.25);
+    ctx.arc(0, 0, 89, -Math.PI / 2 - bankAngle, -Math.PI / 2 + bankAngle);
     ctx.stroke();
     ctx.setLineDash([]);
     ctx.rotate(-bankAngle);
@@ -153,28 +156,35 @@ class EngineRenderer {
     this.drawCylinder(second, engine.cyclePhase(second, this.lastAngle), active, slowMotion);
     ctx.restore();
 
-    this.drawThrows(engine, left, right, selected, stacked ? 26 : 410, stacked ? 303 : 67, stacked);
+    this.drawThrows(engine, left, right, bankAngle, selected, stacked ? 26 : 410, stacked ? 303 : 67, stacked);
   }
 
-  drawThrows(engine, left, right, selected, x, y, stacked) {
+  drawThrows(engine, left, right, bankAngle, selected, x, y, stacked) {
     const { ctx } = this;
+    const { crankName, crankNote, sharedPins } = engine.config;
     const step = stacked ? 84 : 69;
+    const offset = (4 - left.length) * step / 2;
     ctx.textAlign = stacked ? 'center' : 'left';
     ctx.fillStyle = '#e7c9a6';
     ctx.font = '700 17px system-ui, sans-serif';
-    ctx.fillText('Cross-plane crankshaft', stacked ? 200 : x + 10, y);
+    ctx.fillText(crankName, stacked ? 200 : x + 10, y);
     const shaftY = y + 77;
-    this.rail(x + 12, shaftY, x + 48 + step * 3, shaftY, 16, '#514139', '#ac8b6c');
+    this.rail(x + offset + 12, shaftY, x + offset + 48 + step * (left.length - 1), shaftY, 16, '#514139', '#ac8b6c');
 
     for (let i = 0; i < left.length; i++) {
-      const center = x + 34 + i * step;
-      const phase = engine.cyclePhase(engine.cylinders[left[i] - 1], this.lastAngle) + Math.PI / 4;
+      const center = x + offset + 34 + i * step;
+      const phase = engine.cyclePhase(engine.cylinders[left[i] - 1], this.lastAngle) + bankAngle;
       ctx.save();
       ctx.translate(center, shaftY);
       ctx.scale(0.76, 0.76);
       this.drawCrank(phase);
       this.circle(-CRANK_RADIUS * Math.sin(phase), -CRANK_RADIUS * Math.cos(phase), 7,
         i === selected ? '#efcb95' : '#9f8672', '#20191b');
+      if (!sharedPins) {
+        const second = engine.cyclePhase(engine.cylinders[right[i] - 1], this.lastAngle) - bankAngle;
+        this.circle(-CRANK_RADIUS * Math.sin(second), -CRANK_RADIUS * Math.cos(second), 6,
+          i === selected ? '#cba9a1' : '#897574', '#20191b');
+      }
       ctx.restore();
 
       ctx.textAlign = 'center';
@@ -189,7 +199,7 @@ class EngineRenderer {
     ctx.textAlign = stacked ? 'center' : 'left';
     ctx.fillStyle = '#c2afa5';
     ctx.font = '13px system-ui, sans-serif';
-    ctx.fillText('Four shared crankpins · 90° apart', stacked ? 200 : x + 10, shaftY + 84);
+    ctx.fillText(crankNote, stacked ? 200 : x + 10, shaftY + 84);
   }
 
   circle(x, y, radius, fill, stroke) {

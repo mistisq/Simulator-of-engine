@@ -80,7 +80,7 @@ class EngineAudio {
     const buffer = this.context.createBuffer(config.banks ? 2 : 1, frames, sampleRate);
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, ch) => buffer.getChannelData(ch));
     const count = config.firingOrder.length;
-    const bodyHz = { 3: 108, 4: 130, 6: 157, 8: 86 }[count];
+    const bodyHz = config.resonanceHz ?? { 3: 108, 4: 130, 6: 157, 8: 86 }[count];
     const pulse = new Float32Array(Math.round(sampleRate * 0.049));
 
     // A short pressure burst excites the lower exhaust resonance, then rings down.
