@@ -30,6 +30,7 @@ const AMBIENT_TEMPERATURE = 22;
 const ENGINE_THERMALS = {
   thermostat: 86, derateAt: 108, fullDerateAt: 143, damageAt: 123,
   thermalDamageRate: 0.105, overRevDamageRate: 0.85,
+  redlineStressTime: 8, redlineRecoveryTime: 4, redlineWear: 0.014,
 };
 const TUNING_PRESETS = {
   stock: { induction: 'na', targetBoost: 0, response: 50, sport: false },
@@ -71,6 +72,7 @@ class Engine {
     this.tuning = TUNING_PRESETS.stock;
     this.boost = 0;
     this.health = 1;
+    this.redlineStress = 0;
     this.lastThrottle = 0;
     this.tipIn = 0;
   }
@@ -156,12 +158,19 @@ class Engine {
     this.combustion = firing ? this.air : 0;
     const shaftTorque = this.omega > 1 ? generated - friction : 0;
     this.torque += (shaftTorque - this.torque) * (1 - Math.exp(-dt / 0.11));
-    this.updateTemperature(dt, generated / peakTorque, rpm / redline, gearbox.speed);
+    this.updateTemperature(dt, generated / peakTorque, rpm / redline, gearbox.speed, pedal);
   }
 
-  updateTemperature(dt, load, rpmFraction, speed) {
+  updateTemperature(dt, load, rpmFraction, speed, pedal) {
     const model = ENGINE_THERMALS;
     const running = this.state === 'running';
+    // Fuel cut prevents runaway RPM, but repeatedly leaning on the limiter still
+    // stresses the engine. Ramp wear in only after sustained high-RPM demand.
+    const demand = running ? clamp((rpmFraction - 0.92) / 0.06, 0, 1) *
+      clamp((pedal - 0.8) / 0.2, 0, 1) : 0;
+    const timeConstant = demand > this.redlineStress ? model.redlineStressTime : model.redlineRecoveryTime;
+    this.redlineStress += (demand - this.redlineStress) * (1 - Math.exp(-dt / timeConstant));
+    const redlineWear = model.redlineWear * demand * clamp((this.redlineStress - 0.52) / 0.48, 0, 1) ** 2;
     const heat = running ? 0.62 + load * (2.5 + 3.8 * rpmFraction ** 2) + 3.5 * rpmFraction ** 3 : 0;
     const convection = 0.003 * (this.temperature - AMBIENT_TEMPERATURE);
     const radiator = Math.max(0, this.temperature - model.thermostat) * (0.093 + 0.0024 * speed);
@@ -170,7 +179,7 @@ class Engine {
     const overheat = running ? clamp((this.temperature - model.damageAt) / 35, 0, 1.5) : 0;
     const overRev = Math.max(0, rpmFraction - 1.055);
     this.health = Math.max(0, this.health - dt *
-      (overheat ** 2 * model.thermalDamageRate + overRev ** 2 * model.overRevDamageRate));
+      (overheat ** 2 * model.thermalDamageRate + overRev ** 2 * model.overRevDamageRate + redlineWear));
     if (!this.health) {
       this.ignition = false;
       this.limiting = false;

@@ -33,7 +33,7 @@ Telemetry shows crankshaft torque after internal friction and before drivetrain 
 
 ## Engine model
 
-Each engine has its own torque curve and rotational inertia. Power rises with RPM, peaks before redline, and falls as high-RPM torque drops. Rapid throttle changes briefly affect torque before the intake catches up. The limiter cuts combustion at redline. Sustained heat reduces available power and can degrade **Engine health**. A failed engine stops starting. Switching engines resets its condition.
+Each engine has its own torque curve and rotational inertia. Power rises with RPM, peaks before redline, and falls as high-RPM torque drops. Rapid throttle changes briefly affect torque before the intake catches up. The limiter cuts combustion at redline. Sustained high RPM under heavy throttle builds stress and gradually reduces **Engine health**. Sustained heat also reduces available power and can cause damage. Brief revs and normal driving leave health unchanged. A failed engine stops starting. Switching engines resets its condition.
 
 ## Transmission setup
 
@@ -47,7 +47,7 @@ Each tire has its own grip, slip, and temperature. Weight moves between axles un
 
 An open differential sends equal torque to both wheels on an axle. A limited-slip differential can bias torque toward the tire with more grip and resist a difference in wheel speed. Enable **Wet strip under the left tires** to compare them on a mixed surface. AWD has an adjustable front torque share.
 
-**Traction control** reduces throttle and applies a modeled brake intervention to spinning driven wheels. **Stability control (ESP)** counteracts excess yaw and adds a braking cost. Set **Steering** and watch yaw rate in the telemetry. Smoke builds only where a driven tire is spinning and hot enough. Car view remains a side view of a simplified flat-road model.
+**Traction control** reduces throttle and applies a modeled brake intervention to spinning driven wheels. **Stability control (ESP)** counteracts excess yaw and adds a braking cost. Use **Steering** while moving and watch the signed **Yaw rate** in telemetry. **Center** straightens the wheels so yaw can settle. Smoke builds only where a driven tire is spinning and hot enough. Car view remains a side view of a simplified flat-road model.
 
 ## Source
 

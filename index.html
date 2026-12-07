@@ -81,8 +81,8 @@
             <div><dt>Road speed</dt><dd><span id="speed">0</span> <small>km/h</small></dd></div>
             <div><dt>Boost</dt><dd><span id="boost">0</span> <small>kPa</small></dd></div>
             <div><dt>Air drag</dt><dd><span id="air-drag">0</span> <small>N</small></dd></div>
-            <div><dt>Engine health</dt><dd><span id="engine-health">100</span> <small>%</small></dd></div>
-            <div><dt>Yaw rate</dt><dd><span id="yaw-rate">0</span> <small>°/s</small></dd></div>
+            <div><dt>Engine health</dt><dd><span id="engine-health">100.0</span> <small>%</small></dd></div>
+            <div><dt>Yaw rate</dt><dd><span id="yaw-rate">0.0</span> <small>°/s</small></dd><p class="metric-hint" id="yaw-hint">Steer while moving</p></div>
           </dl>
         </section>
 
@@ -208,17 +208,18 @@
                 </select>
                 <label class="check-control"><input type="checkbox" id="split-grip"> Wet strip under the left tires</label>
                 <label class="check-control"><input type="checkbox" id="stability-control" checked> Stability control (ESP)</label>
-                <div class="slider">
-                  <label for="steering">Steering</label>
-                  <output id="steering-value" for="steering" aria-hidden="true">Center</output>
-                  <input id="steering" type="range" min="-100" max="100" value="0">
-                </div>
                 <div class="tire-readings">
                   <output id="front-tire" aria-live="off"></output>
                   <output id="rear-tire" aria-live="off"></output>
                 </div>
               </div>
             </details>
+            <div class="slider steering-control">
+              <label for="steering">Steering</label>
+              <output id="steering-value" for="steering" aria-hidden="true">Center</output>
+              <button class="button steering-center" id="center-steering" type="button" aria-label="Center steering">Center</button>
+              <input id="steering" type="range" min="-100" max="100" value="0" aria-describedby="yaw-hint">
+            </div>
             <div class="slider">
               <label for="throttle">Throttle</label>
               <output id="throttle-value" for="throttle" aria-hidden="true">0%</output>
