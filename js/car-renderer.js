@@ -17,6 +17,24 @@ const CAR_DESIGNS = {
     lights: ['M135 -56 L151 -52 L155 -47 L136 -48 Z', 'M-152 -51 L-132 -53 L-135 -47 L-151 -44 Z'],
     rear: -98, front: 101, mirror: [61, -71, 13, 7], wheel: 22, spokes: 7,
   },
+  flat4: {
+    name: 'Rally hatchback', paint: ['#d2ddcf', '#8fa799', '#4c625b'], trim: '#c0d5c8',
+    body: 'M-149 -33 Q-154 -43 -151 -61 L-151 -76 L-141 -80 L-119 -104 Q-111 -111 -86 -111 H-10 Q16 -111 48 -87 L70 -70 L125 -64 Q145 -60 150 -48 L152 -34 L140 -27 H-136 Z',
+    glass: 'M-130 -77 L-112 -102 H-57 V-77 Z M-49 -77 V-102 H-11 Q13 -102 45 -77 Z',
+    panels: 'M-136 -73 Q-60 -66 66 -66 M-56 -76 L-59 -47 L-47 -37 M44 -77 L43 -43 L25 -35',
+    trimLine: 'M-50 -69 H-39 M7 -69 H18 M-58 -31 H57 M-115 -107 H-38',
+    lights: ['M130 -60 L144 -57 L148 -51 L133 -52 Z', 'M-148 -76 L-137 -72 L-138 -59 L-149 -61 Z'],
+    rear: -92, front: 94, mirror: [39, -78, 12, 6], wheel: 23, spokes: 5,
+  },
+  inline5: {
+    name: 'Sport wagon', paint: ['#dcac7a', '#ad6f4f', '#645044'], trim: '#e2ba93',
+    body: 'M-166 -31 Q-172 -43 -167 -67 L-162 -80 L-144 -103 Q-139 -111 -108 -111 H-23 Q10 -110 41 -90 L68 -71 L139 -62 Q160 -58 167 -46 L171 -32 L158 -24 H-153 Z',
+    glass: 'M-151 -78 L-134 -103 H-94 V-76 Z M-86 -76 V-103 H-49 V-76 Z M-41 -76 V-103 H-22 Q8 -102 42 -76 Z',
+    panels: 'M-146 -69 Q-75 -65 82 -65 M-91 -76 L-96 -51 L-82 -36 M-45 -76 L-49 -38 M45 -76 L50 -45 L39 -33',
+    trimLine: 'M-82 -68 H-73 M-25 -68 H-14 M-69 -29 H61 M-135 -113 H-61',
+    lights: ['M142 -60 Q155 -57 163 -51 L146 -51 Z', 'M-165 -73 L-154 -70 L-154 -56 L-166 -55 Z'],
+    rear: -103, front: 107, mirror: [37, -77, 13, 7], wheel: 23, spokes: 7,
+  },
   inline6: {
     name: 'Grand tourer', paint: ['#b8c8d9', '#7d8faf', '#4c5872'], trim: '#c4ccdf',
     body: 'M-163 -28 L-165 -47 L-149 -59 L-122 -64 Q-96 -94 -50 -101 Q-13 -105 15 -88 L49 -68 L138 -63 Q161 -58 167 -42 L169 -27 L157 -21 H-150 Z',
@@ -25,6 +43,15 @@ const CAR_DESIGNS = {
     trimLine: 'M-25 -59 H-10 M61 -51 H76 M63 -47 H76 M-65 -28 H72',
     lights: ['M143 -57 Q158 -55 164 -47 Q152 -47 142 -51 Z', 'M-160 -48 L-135 -51 Q-131 -51 -133 -47 L-159 -43 Z'],
     rear: -106, front: 110, mirror: [27, -70, 14, 6], wheel: 23, spokes: 6,
+  },
+  v6: {
+    name: 'Touring coupe', paint: ['#a1bcbf', '#648a94', '#3c5363'], trim: '#b8cdd1',
+    body: 'M-174 -40 Q-175 -54 -162 -61 L-127 -68 Q-105 -84 -82 -95 Q-61 -109 -34 -109 H-8 Q19 -108 45 -90 L69 -71 L143 -61 Q171 -57 176 -44 L179 -33 L161 -24 H-151 Z',
+    glass: 'M-120 -72 Q-96 -92 -65 -99 L-55 -102 L-57 -73 Z M-47 -73 L-44 -102 H-9 Q14 -102 46 -73 Z',
+    panels: 'M-54 -75 Q-57 -66 -56 -46 L-43 -34 H46 L58 -53 L52 -74 M-155 -59 Q-115 -59 -74 -63 Q-2 -54 69 -64 L144 -56',
+    trimLine: 'M-35 -64 H-22 M-66 -29 H63 M128 -53 H148',
+    lights: ['M152 -57 L170 -51 L172 -47 L151 -50 Z', 'M-168 -54 Q-155 -59 -144 -56 L-149 -51 L-170 -49 Z'],
+    rear: -108, front: 111, mirror: [40, -74, 13, 6], wheel: 24, spokes: 8,
   },
   v8: {
     name: 'V8 fastback', paint: ['#bc877a', '#7b454d', '#3e262f'], trim: '#d4ae8c',
@@ -313,8 +340,13 @@ class CarRenderer {
       ctx.translate(design[axle], -radius);
       ctx.beginPath();
       ctx.arc(0, 0, radius + 3, Math.PI, TAU);
-      ctx.strokeStyle = '#2d2227';
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#261d22';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, radius + 4.6, Math.PI * 1.11, Math.PI * 1.88);
+      ctx.strokeStyle = '#efc9a35c';
+      ctx.lineWidth = 1.25;
       ctx.stroke();
       this.drawWheel(radius, rotation, blur, design.spokes);
       ctx.restore();
@@ -350,16 +382,17 @@ class CarRenderer {
     paint.addColorStop(1, design.paint[2]);
     ctx.fillStyle = paint;
     ctx.fill(design.body);
-    ctx.strokeStyle = '#f2d4acaa';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#efcfab81';
+    ctx.lineWidth = 1.3;
     ctx.stroke(design.body);
 
     ctx.save();
     ctx.clip(design.body);
     const reflection = ctx.createLinearGradient(0, -79, 0, -37);
     reflection.addColorStop(0, '#fff0ce00');
-    reflection.addColorStop(0.32, '#ffdfb33b');
-    reflection.addColorStop(0.48, '#efc99211');
+    reflection.addColorStop(0.26, '#ffdfb339');
+    reflection.addColorStop(0.46, '#efc9921f');
+    reflection.addColorStop(0.70, '#5a3e4a1a');
     reflection.addColorStop(1, '#251a2111');
     ctx.fillStyle = reflection;
     ctx.fillRect(-195, -79, 390, 45);
@@ -449,10 +482,15 @@ class CarRenderer {
       ctx.arc(0, 0, radius * fraction, 0, TAU);
       ctx.fill();
     };
-    disc(1.05, '#ab8d74');
-    disc(1, '#241d22');
+    disc(1.02, '#55444a');
+    disc(0.98, '#251f25');
+    disc(0.9, '#332a31');
     disc(0.79, '#51434a');
-    disc(0.7, '#b7a08a');
+    const rim = ctx.createLinearGradient(0, -radius, 0, radius);
+    rim.addColorStop(0, '#e1c7ad');
+    rim.addColorStop(0.52, '#927d75');
+    rim.addColorStop(1, '#5a4b54');
+    disc(0.72, rim);
     disc(0.62, '#4f4148');
     disc(0.53, '#75646a');
     ctx.fillStyle = '#9c6052';

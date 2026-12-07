@@ -2,7 +2,7 @@
   const byId = (id) => document.getElementById(id);
   const canvas = byId('engine-view');
   const configuration = byId('configuration');
-  const v8Pair = byId('v8-pair');
+  const bankPair = byId('bank-pair');
   const preset = byId('tune-preset');
   const induction = byId('induction');
   const targetBoost = byId('target-boost');
@@ -97,6 +97,9 @@
   function selectEngine() {
     const config = ENGINE_CONFIGS[configuration.value];
     engine = new Engine(config);
+    const [left, right] = config.banks ?? [[], []];
+    bankPair.replaceChildren(...left.map((number, i) => new Option(
+      (i + 1) + ' · Cylinders ' + number + ' / ' + right[i], String(i))));
     engine.tuning = tuning;
     gearbox = new Gearbox(TRANSMISSIONS[configuration.value], VEHICLE_AERODYNAMICS[configuration.value]);
     gearbox.setDrive(DRIVETRAINS[driveLayout.value]);
@@ -204,9 +207,9 @@
   response.addEventListener('input', editTuning);
 
   function updateViewHeading() {
-    const v8View = !carView && Boolean(engine.config.banks);
-    byId('v8-pair-control').hidden = !v8View;
-    canvas.parentElement.toggleAttribute('data-v8', v8View);
+    const bankedView = !carView && Boolean(engine.config.banks);
+    byId('bank-pair-control').hidden = !bankedView;
+    canvas.parentElement.toggleAttribute('data-banked', bankedView);
     engineHeading.textContent = carView ? CAR_DESIGNS[configuration.value].name : engine.config.name + ' cutaway';
     carCanvas.setAttribute('aria-label', CAR_DESIGNS[configuration.value].name + ' on a simulated road');
   }
@@ -357,7 +360,7 @@
     }
 
     if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value], slowMotion ? 0.05 : 1, now, accumulator);
-    else renderer.draw(engine, slowMotion, Number(v8Pair.value), (engine.angle + engine.omega * accumulator) % CYCLE);
+    else renderer.draw(engine, slowMotion, Number(bankPair.value), (engine.angle + engine.omega * accumulator) % CYCLE);
     audio.update(engine);
     const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
     if (gaugePercent !== progress) {
