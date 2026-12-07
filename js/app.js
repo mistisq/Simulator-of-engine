@@ -237,7 +237,7 @@
   }
 
   function applyTraction() {
-    gearbox.surface = ROAD_SURFACES[roadSurface.value];
+    gearbox.surface = ROAD_SURFACES[roadSurface.querySelector('input:checked').value];
     gearbox.tires = TIRE_PACKAGES[tirePackage.value];
     gearbox.assist = TRACTION_ASSIST[tractionAssist.value];
     gearbox.differential = DIFFERENTIALS[differential.value];

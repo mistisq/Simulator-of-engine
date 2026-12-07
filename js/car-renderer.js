@@ -16,7 +16,7 @@ const CAR_DESIGNS = {
     glass: 'M-98 -70 Q-70 -97 -38 -97 H-16 V-70 Z M-8 -70 V-97 H24 Q47 -96 69 -70 Z',
     panels: 'M-92 -69 L-84 -58 L-77 -37 M-16 -69 L-19 -39 M61 -68 L59 -45 Q57 -36 47 -32 M-141 -58 Q-49 -56 70 -55',
     trimLine: 'M-53 -61 H-41 M24 -61 H36 M-61 -29 H64',
-    exteriorTrim: 'M-150 -64 L-145 -76 L-142 -76 L-144 -63 Z M-158 -79 L-119 -80 L-120 -76 L-157 -75 Z',
+    exteriorTrim: 'M-153 -70 L-121 -70 L-123 -66 L-151 -65 Z M-141 -67 H-137 L-137 -59 L-142 -59 Z M-129 -67 H-125 L-125 -61 L-130 -61 Z',
     lights: ['M135 -56 L151 -52 L155 -47 L136 -48 Z', 'M-152 -51 L-132 -53 L-135 -47 L-151 -44 Z'],
     rear: -98, front: 101, mirror: [61, -71, 13, 7], wheel: 22, spokes: 7,
   },
@@ -30,7 +30,7 @@ const CAR_DESIGNS = {
       ['#bf2d43', 'M-154 -69 L-111 -65 L-38 -53 L56 -56 L43 -50 L-45 -47 L-117 -57 L-154 -55 Z M-148 -47 L-104 -40 L-62 -33 L60 -36 L43 -30 L-66 -27 L-113 -34 L-148 -38 Z'],
       ['#c49d54', 'M-150 -72 L-110 -68 L-38 -56 L61 -59 L56 -57 L-38 -54 L-111 -66 L-150 -70 Z'],
     ],
-    exteriorTrim: 'M-153 -98 H-117 L-121 -94 H-149 L-145 -86 L-149 -86 Z M75 -68 L81 -74 H97 L105 -65 Z',
+    exteriorTrim: 'M-145 -99 Q-133 -103 -119 -103 L-123 -98 L-139 -94 L-145 -92 Z',
     lights: ['M130 -60 L144 -57 L148 -51 L133 -52 Z', 'M-148 -76 L-137 -72 L-138 -59 L-149 -61 Z'],
     rear: -92, front: 94, mirror: [39, -78, 12, 6], wheel: 23, spokes: 5,
   },
@@ -56,24 +56,23 @@ const CAR_DESIGNS = {
   },
   v6: {
     name: 'Touring coupe', paint: ['#688fcf', '#2c52a1', '#182747'], trim: '#9abcea',
-    body: 'M-174 -40 Q-175 -54 -162 -61 L-127 -68 Q-105 -84 -82 -95 Q-61 -109 -34 -109 H-8 Q19 -108 45 -90 L69 -71 L143 -61 Q171 -57 176 -44 L179 -33 L161 -24 H-151 Z',
+    body: 'M-176 -43 L-172 -63 L-128 -70 Q-102 -91 -77 -101 Q-59 -111 -34 -111 H-6 Q30 -111 67 -76 L140 -68 Q168 -64 177 -54 L183 -39 L176 -27 L159 -22 H-149 L-170 -27 Z',
     glass: 'M-120 -72 Q-96 -92 -65 -99 L-55 -102 L-57 -73 Z M-47 -73 L-44 -102 H-9 Q14 -102 46 -73 Z',
     panels: 'M-54 -75 Q-57 -66 -56 -46 L-43 -34 H46 L58 -53 L52 -74 M-155 -59 Q-115 -59 -74 -63 Q-2 -54 69 -64 L144 -56',
     trimLine: 'M-35 -64 H-22 M-66 -29 H63 M128 -53 H148',
-    livery: [['#f0f2f5', 'M-49 -112 H-32 L-16 -101 H-49 Z M74 -72 L119 -67 L145 -62 L137 -59 L83 -65 Z M-72 -35 H61 L50 -29 H-66 Z']],
-    exteriorTrim: 'M-153 -65 L-159 -84 H-154 L-147 -65 Z M-127 -68 L-134 -81 H-130 L-122 -69 Z M-176 -85 L-118 -83 L-121 -79 L-176 -80 Z',
+    livery: [['#f0f2f5', 'M-49 -112 H-32 L-16 -103 H-49 Z M74 -76 L119 -71 L145 -66 L137 -63 L83 -69 Z']],
+    exteriorTrim: 'M-173 -79 L-128 -80 L-130 -76 L-171 -75 Z M-161 -77 H-157 L-153 -65 L-158 -64 Z M-141 -77 H-137 L-133 -68 L-138 -67 Z',
     lights: ['M152 -57 L170 -51 L172 -47 L151 -50 Z', 'M-168 -54 Q-155 -59 -144 -56 L-149 -51 L-170 -49 Z'],
     rear: -108, front: 111, mirror: [40, -74, 13, 6], wheel: 24, spokes: 8,
   },
   v8: {
     name: 'V8 fastback', paint: ['#63676e', '#30333a', '#14151a'], trim: '#92969d',
-    body: 'M-177 -49 Q-179 -58 -170 -62 L-149 -66 C-118 -72 -98 -93 -65 -102 Q-44 -108 -21 -106 C8 -105 26 -95 49 -81 L70 -69 Q110 -70 144 -62 Q168 -56 178 -47 L181 -37 Q181 -29 172 -26 L151 -23 H-150 L-169 -30 Q-177 -35 -177 -49 Z',
+    body: 'M-182 -48 L-179 -61 L-150 -67 C-125 -70 -105 -87 -79 -98 Q-54 -111 -19 -109 C16 -108 41 -93 66 -72 L137 -68 Q168 -65 181 -55 L184 -43 L180 -27 L165 -22 L147 -25 H-149 L-175 -28 Z',
     glass: 'M-132 -71 C-101 -79 -86 -94 -57 -100 L-49 -101 L-53 -73 Z M-44 -73 L-40 -102 C-8 -103 14 -94 37 -80 L49 -72 Z',
     panels: 'M-52 -73 Q-56 -59 -55 -46 Q-53 -37 -43 -34 H38 Q51 -35 57 -46 L62 -66 M-161 -61 Q-117 -61 -78 -63 Q-4 -56 67 -63 Q114 -65 151 -55',
     trimLine: 'M-35 -65 H-25 M-66 -28 H70 M87 -60 L137 -55',
     livery: [['#a63547', 'M-55 -110 H-39 L-24 -102 H-50 Z M95 -72 L119 -68 L158 -56 L148 -54 L110 -63 Z']],
-    exteriorTrim: 'M-177 -64 L-154 -66 L-158 -62 L-177 -59 Z M78 -68 L82 -77 H94 L97 -84 H116 L120 -77 L116 -72 L105 -69 Z',
-    intake: 'M69 -53 Q76 -54 88 -50 L80 -41 L72 -41 Q69 -46 69 -53 Z',
+    exteriorTrim: 'M-182 -63 L-152 -69 L-154 -65 L-180 -60 Z M89 -67 L95 -74 Q105 -78 120 -76 L126 -69 L123 -65 Z',
     lights: ['M144 -56 Q158 -56 172 -49 L170 -45 Q153 -48 144 -52 Z', 'M-175 -53 Q-166 -56 -151 -55 L-155 -50 L-175 -49 Z'],
     rear: -112, front: 112, mirror: [42, -74, 12, 6], wheel: 24, spokes: 6,
   },
@@ -87,7 +86,6 @@ for (const design of Object.values(CAR_DESIGNS)) {
   design.livery = (design.livery ?? []).map(([color, path]) => [color, new Path2D(path)]);
   if (design.exteriorTrim) design.exteriorTrim = new Path2D(design.exteriorTrim);
   design.lights = design.lights.map((path) => new Path2D(path));
-  if (design.intake) design.intake = new Path2D(design.intake);
 }
 
 class CarRenderer {
@@ -410,7 +408,7 @@ class CarRenderer {
     if (design.exteriorTrim) {
       ctx.fillStyle = '#26252c';
       ctx.fill(design.exteriorTrim);
-      ctx.strokeStyle = '#a5a4ac';
+      ctx.strokeStyle = '#a5a4ac80';
       ctx.lineWidth = 0.7;
       ctx.stroke(design.exteriorTrim);
     }
@@ -461,13 +459,6 @@ class CarRenderer {
     ctx.fill();
     ctx.restore();
 
-    if (design.intake) {
-      ctx.fillStyle = '#372a34';
-      ctx.fill(design.intake);
-      ctx.lineWidth = 1;
-      ctx.strokeStyle = '#b08a7860';
-      ctx.stroke(design.intake);
-    }
     this.drawMirror(ctx, design);
 
     this.bodies.set(design, canvas);
