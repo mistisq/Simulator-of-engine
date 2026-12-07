@@ -1,6 +1,8 @@
+const DEFAULT_RIM_COLORS = ['#979da6', '#50555e', '#292d35'];
+
 const CAR_DESIGNS = {
   inline3: {
-    name: 'City hatchback', paint: ['#c2d4b8', '#7c9c81', '#445b50'], trim: '#d8ddbd',
+    name: 'City hatchback', paint: ['#a9b0b8', '#666c75', '#353942'], trim: '#c3c9d0',
     body: 'M-138 -28 L-143 -48 L-141 -69 L-116 -106 Q-110 -113 -81 -113 H3 Q25 -113 64 -75 L106 -67 Q132 -61 139 -44 L142 -28 Q135 -21 115 -20 H-125 Z',
     glass: 'M-127 -72 L-106 -103 H-56 V-72 Z M-48 -72 V-103 H1 Q19 -103 48 -72 Z',
     panels: 'M-127 -79 L-124 -63 L-124 -44 M-54 -72 L-56 -43 Q-42 -34 -13 -34 M41 -69 L39 -43 Q35 -33 18 -33 M-125 -61 Q-64 -58 58 -57',
@@ -9,56 +11,68 @@ const CAR_DESIGNS = {
     rear: -86, front: 86, mirror: [41, -73, 12, 7], wheel: 21, spokes: 5,
   },
   inline4: {
-    name: 'Sport sedan', paint: ['#e0d2a8', '#ac9769', '#695640'], trim: '#eddbac',
+    name: 'Sport sedan', paint: ['#5696ec', '#225cb9', '#142950'], trim: '#83b4fb',
     body: 'M-153 -28 L-158 -49 L-141 -62 L-114 -66 Q-78 -105 -38 -105 H24 Q55 -104 83 -70 L134 -62 Q152 -57 158 -42 L160 -27 L149 -21 H-141 Z',
     glass: 'M-98 -70 Q-70 -97 -38 -97 H-16 V-70 Z M-8 -70 V-97 H24 Q47 -96 69 -70 Z',
     panels: 'M-92 -69 L-84 -58 L-77 -37 M-16 -69 L-19 -39 M61 -68 L59 -45 Q57 -36 47 -32 M-141 -58 Q-49 -56 70 -55',
     trimLine: 'M-53 -61 H-41 M24 -61 H36 M-61 -29 H64',
+    exteriorTrim: 'M-150 -64 L-145 -76 L-142 -76 L-144 -63 Z M-158 -79 L-119 -80 L-120 -76 L-157 -75 Z',
     lights: ['M135 -56 L151 -52 L155 -47 L136 -48 Z', 'M-152 -51 L-132 -53 L-135 -47 L-151 -44 Z'],
     rear: -98, front: 101, mirror: [61, -71, 13, 7], wheel: 22, spokes: 7,
   },
   flat4: {
-    name: 'Rally hatchback', paint: ['#d2ddcf', '#8fa799', '#4c625b'], trim: '#c0d5c8',
+    name: 'Rally hatchback', paint: ['#ffffff', '#eceff2', '#adb6c1'], trim: '#fffcf5', rim: ['#efd393', '#ad8947', '#695033'],
     body: 'M-149 -33 Q-154 -43 -151 -61 L-151 -76 L-141 -80 L-119 -104 Q-111 -111 -86 -111 H-10 Q16 -111 48 -87 L70 -70 L125 -64 Q145 -60 150 -48 L152 -34 L140 -27 H-136 Z',
     glass: 'M-130 -77 L-112 -102 H-57 V-77 Z M-49 -77 V-102 H-11 Q13 -102 45 -77 Z',
     panels: 'M-136 -73 Q-60 -66 66 -66 M-56 -76 L-59 -47 L-47 -37 M44 -77 L43 -43 L25 -35',
     trimLine: 'M-50 -69 H-39 M7 -69 H18 M-58 -31 H57 M-115 -107 H-38',
+    livery: [
+      ['#bf2d43', 'M-154 -69 L-111 -65 L-38 -53 L56 -56 L43 -50 L-45 -47 L-117 -57 L-154 -55 Z M-148 -47 L-104 -40 L-62 -33 L60 -36 L43 -30 L-66 -27 L-113 -34 L-148 -38 Z'],
+      ['#c49d54', 'M-150 -72 L-110 -68 L-38 -56 L61 -59 L56 -57 L-38 -54 L-111 -66 L-150 -70 Z'],
+    ],
+    exteriorTrim: 'M-153 -98 H-117 L-121 -94 H-149 L-145 -86 L-149 -86 Z M75 -68 L81 -74 H97 L105 -65 Z',
     lights: ['M130 -60 L144 -57 L148 -51 L133 -52 Z', 'M-148 -76 L-137 -72 L-138 -59 L-149 -61 Z'],
     rear: -92, front: 94, mirror: [39, -78, 12, 6], wheel: 23, spokes: 5,
   },
   inline5: {
-    name: 'Sport wagon', paint: ['#dcac7a', '#ad6f4f', '#645044'], trim: '#e2ba93',
+    name: 'Sport wagon', paint: ['#75cfaa', '#248566', '#123d35'], trim: '#9edcc4',
     body: 'M-166 -31 Q-172 -43 -167 -67 L-162 -80 L-144 -103 Q-139 -111 -108 -111 H-23 Q10 -110 41 -90 L68 -71 L139 -62 Q160 -58 167 -46 L171 -32 L158 -24 H-153 Z',
     glass: 'M-151 -78 L-134 -103 H-94 V-76 Z M-86 -76 V-103 H-49 V-76 Z M-41 -76 V-103 H-22 Q8 -102 42 -76 Z',
     panels: 'M-146 -69 Q-75 -65 82 -65 M-91 -76 L-96 -51 L-82 -36 M-45 -76 L-49 -38 M45 -76 L50 -45 L39 -33',
-    trimLine: 'M-82 -68 H-73 M-25 -68 H-14 M-69 -29 H61 M-135 -113 H-61',
+    trimLine: 'M-82 -68 H-73 M-25 -68 H-14 M-69 -29 H61',
+    exteriorTrim: 'M-125 -109 Q-123 -117 -113 -117 H-38 Q-28 -117 -25 -111 L-30 -111 Q-32 -114 -38 -114 H-112 Q-118 -114 -120 -109 Z',
     lights: ['M142 -60 Q155 -57 163 -51 L146 -51 Z', 'M-165 -73 L-154 -70 L-154 -56 L-166 -55 Z'],
     rear: -103, front: 107, mirror: [37, -77, 13, 7], wheel: 23, spokes: 7,
   },
   inline6: {
-    name: 'Grand tourer', paint: ['#b8c8d9', '#7d8faf', '#4c5872'], trim: '#c4ccdf',
+    name: 'Grand tourer', paint: ['#ae91d4', '#7451a0', '#33254d'], trim: '#c7a9e8',
     body: 'M-163 -28 L-165 -47 L-149 -59 L-122 -64 Q-96 -94 -50 -101 Q-13 -105 15 -88 L49 -68 L138 -63 Q161 -58 167 -42 L169 -27 L157 -21 H-150 Z',
     glass: 'M-110 -68 Q-77 -94 -42 -96 L-51 -68 Z M-43 -68 L-33 -96 Q3 -97 35 -68 Z',
     panels: 'M-38 -68 L-43 -53 L-38 -34 Q4 -30 55 -34 L64 -48 M-145 -54 Q-62 -46 69 -56 Q111 -65 147 -59',
     trimLine: 'M-25 -59 H-10 M61 -51 H76 M63 -47 H76 M-65 -28 H72',
+    livery: [['#383240', 'M49 -68 L137 -64 Q158 -61 164 -52 L148 -55 L63 -62 Z']],
     lights: ['M143 -57 Q158 -55 164 -47 Q152 -47 142 -51 Z', 'M-160 -48 L-135 -51 Q-131 -51 -133 -47 L-159 -43 Z'],
     rear: -106, front: 110, mirror: [27, -70, 14, 6], wheel: 23, spokes: 6,
   },
   v6: {
-    name: 'Touring coupe', paint: ['#a1bcbf', '#648a94', '#3c5363'], trim: '#b8cdd1',
+    name: 'Touring coupe', paint: ['#688fcf', '#2c52a1', '#182747'], trim: '#9abcea',
     body: 'M-174 -40 Q-175 -54 -162 -61 L-127 -68 Q-105 -84 -82 -95 Q-61 -109 -34 -109 H-8 Q19 -108 45 -90 L69 -71 L143 -61 Q171 -57 176 -44 L179 -33 L161 -24 H-151 Z',
     glass: 'M-120 -72 Q-96 -92 -65 -99 L-55 -102 L-57 -73 Z M-47 -73 L-44 -102 H-9 Q14 -102 46 -73 Z',
     panels: 'M-54 -75 Q-57 -66 -56 -46 L-43 -34 H46 L58 -53 L52 -74 M-155 -59 Q-115 -59 -74 -63 Q-2 -54 69 -64 L144 -56',
     trimLine: 'M-35 -64 H-22 M-66 -29 H63 M128 -53 H148',
+    livery: [['#f0f2f5', 'M-49 -112 H-32 L-16 -101 H-49 Z M74 -72 L119 -67 L145 -62 L137 -59 L83 -65 Z M-72 -35 H61 L50 -29 H-66 Z']],
+    exteriorTrim: 'M-153 -65 L-159 -84 H-154 L-147 -65 Z M-127 -68 L-134 -81 H-130 L-122 -69 Z M-176 -85 L-118 -83 L-121 -79 L-176 -80 Z',
     lights: ['M152 -57 L170 -51 L172 -47 L151 -50 Z', 'M-168 -54 Q-155 -59 -144 -56 L-149 -51 L-170 -49 Z'],
     rear: -108, front: 111, mirror: [40, -74, 13, 6], wheel: 24, spokes: 8,
   },
   v8: {
-    name: 'V8 fastback', paint: ['#bc877a', '#7b454d', '#3e262f'], trim: '#d4ae8c',
+    name: 'V8 fastback', paint: ['#63676e', '#30333a', '#14151a'], trim: '#92969d',
     body: 'M-177 -49 Q-179 -58 -170 -62 L-149 -66 C-118 -72 -98 -93 -65 -102 Q-44 -108 -21 -106 C8 -105 26 -95 49 -81 L70 -69 Q110 -70 144 -62 Q168 -56 178 -47 L181 -37 Q181 -29 172 -26 L151 -23 H-150 L-169 -30 Q-177 -35 -177 -49 Z',
     glass: 'M-132 -71 C-101 -79 -86 -94 -57 -100 L-49 -101 L-53 -73 Z M-44 -73 L-40 -102 C-8 -103 14 -94 37 -80 L49 -72 Z',
     panels: 'M-52 -73 Q-56 -59 -55 -46 Q-53 -37 -43 -34 H38 Q51 -35 57 -46 L62 -66 M-161 -61 Q-117 -61 -78 -63 Q-4 -56 67 -63 Q114 -65 151 -55',
     trimLine: 'M-35 -65 H-25 M-66 -28 H70 M87 -60 L137 -55',
+    livery: [['#a63547', 'M-55 -110 H-39 L-24 -102 H-50 Z M95 -72 L119 -68 L158 -56 L148 -54 L110 -63 Z']],
+    exteriorTrim: 'M-177 -64 L-154 -66 L-158 -62 L-177 -59 Z M78 -68 L82 -77 H94 L97 -84 H116 L120 -77 L116 -72 L105 -69 Z',
     intake: 'M69 -53 Q76 -54 88 -50 L80 -41 L72 -41 Q69 -46 69 -53 Z',
     lights: ['M144 -56 Q158 -56 172 -49 L170 -45 Q153 -48 144 -52 Z', 'M-175 -53 Q-166 -56 -151 -55 L-155 -50 L-175 -49 Z'],
     rear: -112, front: 112, mirror: [42, -74, 12, 6], wheel: 24, spokes: 6,
@@ -70,6 +84,8 @@ for (const design of Object.values(CAR_DESIGNS)) {
   design.glass = new Path2D(design.glass);
   design.panels = new Path2D(design.panels);
   design.trimLine = new Path2D(design.trimLine);
+  design.livery = (design.livery ?? []).map(([color, path]) => [color, new Path2D(path)]);
+  if (design.exteriorTrim) design.exteriorTrim = new Path2D(design.exteriorTrim);
   design.lights = design.lights.map((path) => new Path2D(path));
   if (design.intake) design.intake = new Path2D(design.intake);
 }
@@ -339,10 +355,10 @@ class CarRenderer {
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(0, 0, radius + 4.6, Math.PI * 1.11, Math.PI * 1.88);
-      ctx.strokeStyle = '#efc9a35c';
+      ctx.strokeStyle = '#d1c4bd27';
       ctx.lineWidth = 1.25;
       ctx.stroke();
-      this.drawWheel(radius, rotation, blur, design.spokes);
+      this.drawWheel(radius, rotation, blur, design.spokes, design.rim);
       ctx.restore();
     }
 
@@ -354,12 +370,23 @@ class CarRenderer {
     }
     ctx.fill(taillamp);
     ctx.shadowBlur = 0;
-    ctx.fillStyle = '#f6dba2';
+    ctx.fillStyle = '#c9d4de';
     ctx.fill(headlamp);
     ctx.strokeStyle = '#30262a';
     ctx.lineWidth = 1;
     ctx.stroke(taillamp);
     ctx.stroke(headlamp);
+    ctx.save();
+    ctx.clip(headlamp);
+    const lens = ctx.createLinearGradient(0, -62, 0, -42);
+    lens.addColorStop(0, '#fff7e4');
+    lens.addColorStop(0.48, '#adb9c8');
+    lens.addColorStop(0.53, '#454c59');
+    lens.addColorStop(0.68, '#e6eef4');
+    lens.addColorStop(1, '#7e8896');
+    ctx.fillStyle = lens;
+    ctx.fill(headlamp);
+    ctx.restore();
   }
 
   bodyLayer(design) {
@@ -376,22 +403,35 @@ class CarRenderer {
     paint.addColorStop(1, design.paint[2]);
     ctx.fillStyle = paint;
     ctx.fill(design.body);
-    ctx.strokeStyle = '#efcfab81';
+    ctx.strokeStyle = '#e6e2e448';
     ctx.lineWidth = 1.3;
     ctx.stroke(design.body);
 
+    if (design.exteriorTrim) {
+      ctx.fillStyle = '#26252c';
+      ctx.fill(design.exteriorTrim);
+      ctx.strokeStyle = '#a5a4ac';
+      ctx.lineWidth = 0.7;
+      ctx.stroke(design.exteriorTrim);
+    }
     ctx.save();
     ctx.clip(design.body);
+    for (const [color, path] of design.livery) {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    }
     const reflection = ctx.createLinearGradient(0, -79, 0, -37);
     reflection.addColorStop(0, '#fff0ce00');
-    reflection.addColorStop(0.26, '#ffdfb339');
-    reflection.addColorStop(0.46, '#efc9921f');
+    reflection.addColorStop(0.26, '#e1e9ff2d');
+    reflection.addColorStop(0.46, '#bed2f213');
     reflection.addColorStop(0.70, '#5a3e4a1a');
     reflection.addColorStop(1, '#251a2111');
     ctx.fillStyle = reflection;
     ctx.fillRect(-195, -79, 390, 45);
     ctx.fillStyle = '#24191e54';
     ctx.fillRect(-195, -34, 390, 12);
+    ctx.fillStyle = '#1718209c';
+    ctx.fillRect(-195, -27, 390, 6);
     ctx.strokeStyle = '#38262b98';
     ctx.lineWidth = 1.35;
     ctx.stroke(design.panels);
@@ -402,16 +442,16 @@ class CarRenderer {
     ctx.restore();
 
     const glass = ctx.createLinearGradient(0, -100, 0, -69);
-    glass.addColorStop(0, '#6e626a');
-    glass.addColorStop(1, '#322b36');
+    glass.addColorStop(0, '#555961');
+    glass.addColorStop(1, '#191e29');
     ctx.fillStyle = glass;
     ctx.fill(design.glass);
-    ctx.strokeStyle = '#e6c6a28c';
+    ctx.strokeStyle = '#bec5d247';
     ctx.lineWidth = 1.2;
     ctx.stroke(design.glass);
     ctx.save();
     ctx.clip(design.glass);
-    ctx.fillStyle = '#f6d2b61d';
+    ctx.fillStyle = '#dce8ff1c';
     ctx.beginPath();
     ctx.moveTo(-148, -99);
     ctx.lineTo(23, -98);
@@ -468,7 +508,7 @@ class CarRenderer {
     ctx.restore();
   }
 
-  drawWheel(radius, rotation, blur, spokes) {
+  drawWheel(radius, rotation, blur, spokes, rimColors = DEFAULT_RIM_COLORS) {
     const { ctx } = this;
     const disc = (fraction, color) => {
       ctx.fillStyle = color;
@@ -476,30 +516,36 @@ class CarRenderer {
       ctx.arc(0, 0, radius * fraction, 0, TAU);
       ctx.fill();
     };
-    disc(1.02, '#55444a');
-    disc(0.98, '#251f25');
-    disc(0.9, '#332a31');
-    disc(0.79, '#51434a');
+    disc(1.02, '#242329');
+    disc(0.98, '#121217');
+    disc(0.9, '#24242b');
+    disc(0.79, '#303139');
     const rim = ctx.createLinearGradient(0, -radius, 0, radius);
-    rim.addColorStop(0, '#e1c7ad');
-    rim.addColorStop(0.52, '#927d75');
-    rim.addColorStop(1, '#5a4b54');
+    rim.addColorStop(0, rimColors[0]);
+    rim.addColorStop(0.52, rimColors[1]);
+    rim.addColorStop(1, rimColors[2]);
     disc(0.72, rim);
-    disc(0.62, '#4f4148');
-    disc(0.53, '#75646a');
+    disc(0.62, '#262830');
+    disc(0.53, '#52545b');
     ctx.fillStyle = '#9c6052';
     ctx.fillRect(radius * 0.36, -radius * 0.15, radius * 0.15, radius * 0.3);
     ctx.globalAlpha = blur * 0.67;
-    disc(0.56, '#c5b19d');
+    disc(0.56, rimColors[0]);
     ctx.globalAlpha = 1 - blur;
     ctx.rotate(rotation);
-    ctx.fillStyle = '#dbc4a9';
+    ctx.fillStyle = rimColors[0];
     for (let spoke = 0; spoke < spokes; spoke++) {
-      ctx.fillRect(-radius * 0.065, -radius * 0.58, radius * 0.13, radius * 0.54);
+      ctx.beginPath();
+      ctx.moveTo(-radius * 0.045, -radius * 0.64);
+      ctx.lineTo(radius * 0.055, -radius * 0.64);
+      ctx.lineTo(radius * 0.10, -radius * 0.18);
+      ctx.lineTo(-radius * 0.055, -radius * 0.18);
+      ctx.closePath();
+      ctx.fill();
       ctx.rotate(TAU / spokes);
     }
     ctx.globalAlpha = 1;
-    disc(0.23, '#d1b89e');
+    disc(0.23, rimColors[0]);
     ctx.fillStyle = '#665257';
     for (let lug = 0; lug < 5; lug++) {
       ctx.beginPath();
