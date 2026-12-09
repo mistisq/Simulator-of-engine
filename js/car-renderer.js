@@ -1,3 +1,13 @@
+const CAR_SPRITES = {
+  inline3: { x: -150, y: -139.17, width: 300, wheel: 27.2, rear: -106.52, front: 92.23, brakeLight: [-136, -76] },
+  inline4: { x: -162.5, y: -109.47, width: 325, wheel: 24.89, rear: -97.95, front: 97.79, brakeLight: [-148, -65] },
+  flat4: { x: -156, y: -109.02, width: 312, wheel: 24.74, rear: -105.51, front: 90.41, brakeLight: [-138, -67] },
+  inline5: { x: -173.5, y: -109.61, width: 347, wheel: 25.38, rear: -97.49, front: 114.44, brakeLight: [-161, -64] },
+  v6: { x: -175, y: -103.03, width: 350, wheel: 25.59, rear: -102.61, front: 104.39, brakeLight: [-155, -59] },
+  inline6: { x: -175, y: -105.09, width: 350, wheel: 28.18, rear: -102.75, front: 113.57, brakeLight: [-156, -62] },
+  v8: { x: -180, y: -108.81, width: 360, wheel: 28.39, rear: -101.83, front: 114.1, brakeLight: [-169, -65] },
+};
+
 const DEFAULT_RIM_COLORS = ['#979da6', '#50555e', '#292d35'];
 
 const CAR_DESIGNS = {
@@ -93,6 +103,15 @@ class CarRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.bodies = new WeakMap();
+    this.sprites = new WeakMap();
+    for (const [engine, sprite] of Object.entries(CAR_SPRITES)) {
+      const image = new Image();
+      image.addEventListener('load', () => {
+        this.sprites.set(CAR_DESIGNS[engine], { ...sprite, image });
+        this.distance = undefined;
+      }, { once: true });
+      image.src = 'assets/cars/' + engine + '.webp';
+    }
   }
 
   draw(gearbox, brake, design, playbackRate, frameRemainder = 0) {
@@ -126,17 +145,19 @@ class CarRenderer {
     ctx.setTransform(scale, 0, 0, scale, 0, 0);
     const roadY = designHeight / 2 + 55;
     // A freely rolling tire moves one drawn circumference each revolution.
-    const unitsPerMeter = design.wheel / WHEEL_RADIUS;
+    const sprite = this.sprites.get(design);
+    const geometry = sprite ?? design;
+    const unitsPerMeter = geometry.wheel / WHEEL_RADIUS;
     const travel = distance * unitsPerMeter;
     this.drawLandscape(designWidth, designHeight, roadY, travel);
     this.drawRoad(designWidth, designHeight, roadY, travel, unitsPerMeter);
 
     ctx.translate(designWidth / 2, roadY);
-    this.drawCar(distance, gearbox, design, braking, playbackRate, frameRemainder);
+    this.drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder);
     if (smokeClock !== null) {
       for (const axle of ['rear', 'front']) {
-        this.drawSmoke(design[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, unitsPerMeter, -8);
-        this.drawSmoke(design[axle], gearbox[axle].left.smoke, smokeClock, distance, unitsPerMeter, 0);
+        this.drawSmoke(geometry[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, unitsPerMeter, -8);
+        this.drawSmoke(geometry[axle], gearbox[axle].left.smoke, smokeClock, distance, unitsPerMeter, 0);
       }
     }
   }
@@ -320,9 +341,10 @@ class CarRenderer {
     ctx.globalAlpha = 1;
   }
 
-  drawCar(distance, gearbox, design, braking, playbackRate, frameRemainder) {
+  drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder) {
     const { ctx } = this;
-    const shadowWidth = (design.front - design.rear) / 2 + 47;
+    const geometry = sprite ?? design;
+    const shadowWidth = (geometry.front - geometry.rear) / 2 + 47;
     ctx.save();
     ctx.scale(1, 0.077);
     const shadow = ctx.createRadialGradient(0, 0, 0, 0, 0, shadowWidth);
@@ -335,9 +357,9 @@ class CarRenderer {
     ctx.fill();
     ctx.restore();
 
-    ctx.drawImage(this.bodyLayer(design), -200, -120, 400, 110);
+    if (!sprite) ctx.drawImage(this.bodyLayer(design), -200, -120, 400, 110);
 
-    const radius = design.wheel;
+    const radius = geometry.wheel;
     for (const axle of ['rear', 'front']) {
       const { slip, spinDistance } = gearbox[axle].left;
       const rotation = ((distance + spinDistance + slip * frameRemainder) / WHEEL_RADIUS) % TAU;
@@ -345,21 +367,45 @@ class CarRenderer {
       // Fade the spokes before frame-rate aliasing makes them look like they reverse.
       const blur = clamp((wheelSpeed * playbackRate - 3) / 6, 0, 1);
       ctx.save();
-      ctx.translate(design[axle], -radius);
-      ctx.beginPath();
-      ctx.arc(0, 0, radius + 3, Math.PI, TAU);
-      ctx.strokeStyle = '#261d22';
-      ctx.lineWidth = 4.5;
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, radius + 4.6, Math.PI * 1.11, Math.PI * 1.88);
-      ctx.strokeStyle = '#d1c4bd27';
-      ctx.lineWidth = 1.25;
-      ctx.stroke();
+      ctx.translate(geometry[axle], -radius);
+      if (!sprite) this.drawWheelArch(radius);
       this.drawWheel(radius, rotation, blur, design.spokes, design.rim);
       ctx.restore();
     }
 
+    if (sprite) {
+      ctx.drawImage(sprite.image, sprite.x, sprite.y, sprite.width,
+        sprite.width * sprite.image.naturalHeight / sprite.image.naturalWidth);
+      if (braking) {
+        const [x, y] = sprite.brakeLight;
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, 10);
+        glow.addColorStop(0, '#ff796294');
+        glow.addColorStop(1, '#ff492900');
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - 10, y - 10, 20, 20);
+      }
+      return;
+    }
+
+    this.drawLights(design, braking);
+  }
+
+  drawWheelArch(radius) {
+    const { ctx } = this;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 3, Math.PI, TAU);
+    ctx.strokeStyle = '#261d22';
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, radius + 4.6, Math.PI * 1.11, Math.PI * 1.88);
+    ctx.strokeStyle = '#d1c4bd27';
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+  }
+
+  drawLights(design, braking) {
+    const { ctx } = this;
     const [headlamp, taillamp] = design.lights;
     ctx.fillStyle = braking ? '#ffa084' : '#b56764';
     if (braking) {
