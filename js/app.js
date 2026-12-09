@@ -350,7 +350,7 @@
   sound.addEventListener('click', async () => {
     sound.disabled = true;
     try {
-      await audio.toggle();
+      await audio.toggle(configuration.value);
       sound.setAttribute('aria-pressed', String(audio.enabled));
       soundLabel.textContent = audio.enabled ? 'Sound on' : 'Sound off';
     } catch {
@@ -385,7 +385,7 @@
 
     if (carView) carRenderer.draw(gearbox, requestedBrake, CAR_DESIGNS[configuration.value], slowMotion ? 0.05 : 1, accumulator);
     else renderer.draw(engine, slowMotion, Number(bankPair.value), (engine.angle + engine.omega * accumulator) % CYCLE);
-    audio.update(engine);
+    audio.update(engine, configuration.value);
     const progress = clamp(Math.round(engine.rpm / gaugeMax * 1000), 0, 1000) / 10;
     if (gaugePercent !== progress) {
       gaugePercent = progress;
