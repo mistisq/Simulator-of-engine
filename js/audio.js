@@ -1,4 +1,14 @@
 const AUDIO_REFERENCE_RPM = 1800;
+// Motor pitch, gear mesh, and how long the last compression pulses ring out.
+const STARTUP_VOICES = {
+  'Inline-3': { pitch: 142, mesh: 720, tail: 0.10, rasp: 0.44 },
+  'Inline-4': { pitch: 118, mesh: 630, tail: 0.13, rasp: 0.35 },
+  'Flat-4 boxer': { pitch: 94, mesh: 490, tail: 0.18, rasp: 0.55 },
+  'Inline-5': { pitch: 113, mesh: 595, tail: 0.16, rasp: 0.47 },
+  'Inline-6': { pitch: 104, mesh: 690, tail: 0.12, rasp: 0.22 },
+  '60° V6': { pitch: 88, mesh: 530, tail: 0.19, rasp: 0.37 },
+  '90° cross-plane V8': { pitch: 69, mesh: 405, tail: 0.23, rasp: 0.59 },
+};
 
 class EngineAudio {
   enabled = false;
@@ -59,13 +69,19 @@ class EngineAudio {
 
     this.starter = context.createOscillator();
     this.starter.type = 'triangle';
-    const starterTone = context.createBiquadFilter();
+    const starterTone = this.starterTone = context.createBiquadFilter();
     starterTone.type = 'lowpass';
     starterTone.frequency.value = 475;
     this.starterLevel = context.createGain();
     this.starterLevel.gain.value = 0;
     this.starter.connect(starterTone).connect(this.starterLevel).connect(this.volume);
     this.starter.start();
+    this.starterGear = context.createOscillator();
+    this.starterGear.type = 'sawtooth';
+    this.starterGearLevel = context.createGain();
+    this.starterGearLevel.gain.value = 0;
+    this.starterGear.connect(this.starterGearLevel).connect(this.starterLevel);
+    this.starterGear.start();
   }
 
   loop(buffer, destination, rate = 1) {
@@ -140,6 +156,7 @@ class EngineAudio {
     const now = this.context.currentTime;
     const changedConfig = this.config !== config;
     if (!changedConfig && now - (this.lastUpdate ?? -Infinity) < 0.022) return;
+    const elapsed = Math.min(0.08, now - (this.lastUpdate ?? now));
     this.lastUpdate = now;
     const rate = Math.max(0.29, rpm / AUDIO_REFERENCE_RPM);
     if (changedConfig) {
@@ -147,6 +164,7 @@ class EngineAudio {
       if (!this.cycles.has(config)) this.cycles.set(config, this.exhaustCycle(config));
       this.exhaust = this.loop(this.cycles.get(config), this.exhaustTone, rate);
       this.config = config;
+      this.crankPhase = 0;
     }
 
     const cranking = state === 'starting';
@@ -162,8 +180,16 @@ class EngineAudio {
     this.exhaustLevel.gain.setTargetAtTime(running && !limiting ? 0.16 + 0.39 * load + 0.12 * Math.sqrt(combustion) : 0, now, 0.026);
     this.intakeTone.frequency.setTargetAtTime(600 + rpm * 0.115 + boost * 7, now, 0.062);
     this.intakeLevel.gain.setTargetAtTime(running ? 0.022 + 0.32 * load + 0.0016 * boost : 0, now, 0.05);
-    this.starter.frequency.setTargetAtTime(95 + rpm * 0.19, now, 0.03);
-    this.starterLevel.gain.setTargetAtTime(cranking ? 0.135 : 0, now, 0.024);
+    const voice = STARTUP_VOICES[config.name] ?? STARTUP_VOICES['Inline-4'];
+    // Compression bumps follow cranking speed and cylinder count.
+    if (cranking) this.crankPhase += elapsed * Math.max(110, rpm) * config.firingOrder.length / 120 * TAU;
+    const compression = 0.76 + Math.sin(this.crankPhase) * (0.12 + voice.rasp * 0.24);
+    this.starter.frequency.setTargetAtTime((voice.pitch + rpm * 0.1) * compression, now, 0.016);
+    this.starterGear.frequency.setTargetAtTime(voice.mesh + rpm * 0.24, now, 0.02);
+    this.starterTone.frequency.setTargetAtTime(voice.mesh * 0.88, now, 0.02);
+    this.starterGearLevel.gain.setTargetAtTime(voice.rasp * 0.22, now, 0.02);
+    this.starterLevel.gain.setTargetAtTime(cranking ? 0.26 * compression : 0, now,
+      cranking ? 0.018 : running ? voice.tail / 3 : 0.024);
     this.volume.gain.setTargetAtTime(running || cranking ? 0.58 : 0, now, 0.035);
   }
 }

@@ -1,13 +1,13 @@
 const WEATHER_SURFACES = PHYSICS_CONFIG.traction.weather;
 
 const CAR_SPRITES = {
-  inline3: { x: -150, y: -139.17, width: 300, wheel: 27.2, rear: -106.52, front: 92.23, brakeLight: [-136, -76] },
-  inline4: { x: -162.5, y: -109.47, width: 325, wheel: 24.89, rear: -97.95, front: 97.79, brakeLight: [-148, -65] },
-  flat4: { x: -156, y: -109.02, width: 312, wheel: 24.74, rear: -105.51, front: 90.41, brakeLight: [-138, -67] },
-  inline5: { x: -173.5, y: -109.61, width: 347, wheel: 25.38, rear: -97.49, front: 114.44, brakeLight: [-161, -64] },
-  v6: { x: -175, y: -103.03, width: 350, wheel: 25.59, rear: -102.61, front: 104.39, brakeLight: [-155, -59] },
-  inline6: { x: -175, y: -105.09, width: 350, wheel: 28.18, rear: -102.75, front: 113.57, brakeLight: [-156, -62] },
-  v8: { x: -180, y: -108.81, width: 360, wheel: 28.39, rear: -101.83, front: 114.1, brakeLight: [-169, -65] },
+  inline3: { x: -150, y: -139.17, width: 300, wheel: 27.2, rear: -106.52, front: 92.23, headlight: [137, -61], brakeLight: [-136, -76] },
+  inline4: { x: -162.5, y: -109.47, width: 325, wheel: 24.89, rear: -97.95, front: 97.79, headlight: [145, -56], brakeLight: [-148, -65] },
+  flat4: { x: -156, y: -109.02, width: 312, wheel: 24.74, rear: -105.51, front: 90.41, headlight: [141, -52], brakeLight: [-138, -67] },
+  inline5: { x: -173.5, y: -109.61, width: 347, wheel: 25.38, rear: -97.49, front: 114.44, headlight: [159, -53], brakeLight: [-161, -64] },
+  v6: { x: -175, y: -103.03, width: 350, wheel: 25.59, rear: -102.61, front: 104.39, headlight: [161, -49], brakeLight: [-155, -59] },
+  inline6: { x: -175, y: -105.09, width: 350, wheel: 28.18, rear: -102.75, front: 113.57, headlight: [157, -55], brakeLight: [-156, -62] },
+  v8: { x: -180, y: -108.81, width: 360, wheel: 28.39, rear: -101.83, front: 114.1, headlight: [166, -56], brakeLight: [-169, -65] },
 };
 
 const DEFAULT_RIM_COLORS = ['#979da6', '#50555e', '#292d35'];
@@ -169,19 +169,14 @@ class CarRenderer {
 
     ctx.save();
     ctx.translate(designWidth / 2, roadY);
+    const night = this.timeOfDay === 'night';
+    if (night && sprite) this.drawHeadlightBeam(sprite);
     this.drawWheelSpray(geometry, gearbox.speed, weatherTime);
     ctx.save();
-    if (this.timeOfDay === 'night') ctx.filter = 'brightness(0.53) saturate(0.76)';
-    this.drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder);
+    if (night) ctx.filter = 'brightness(0.53) saturate(0.76)';
+    this.drawCar(distance, gearbox, design, sprite, braking && !night, playbackRate, frameRemainder);
     ctx.restore();
-    if (this.timeOfDay === 'night' && braking && sprite) {
-      const [x, y] = sprite.brakeLight;
-      const glow = ctx.createRadialGradient(x, y, 0, x, y, 9);
-      glow.addColorStop(0, '#ff6957ac');
-      glow.addColorStop(1, '#ff695700');
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - 9, y - 9, 18, 18);
-    }
+    if (night) this.drawNightLamps(design, sprite, braking);
     if (smokeClock !== null) {
       for (const axle of ['rear', 'front']) {
         this.drawSmoke(geometry[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, unitsPerMeter, -8);
@@ -538,6 +533,45 @@ class CarRenderer {
       ctx.drawImage(sprite, x - radius, y - radius, radius * 2, radius * 2);
     }
     ctx.globalAlpha = 1;
+  }
+
+  drawHeadlightBeam(sprite) {
+    const { ctx } = this;
+    const [x, y] = sprite.headlight;
+    const beam = ctx.createLinearGradient(x, 0, x + 195, 0);
+    beam.addColorStop(0, '#ffefbe5c');
+    beam.addColorStop(0.4, '#ffefbe26');
+    beam.addColorStop(1, '#ffefbe00');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(x, y - 2);
+    ctx.lineTo(x + 195, y + 25);
+    ctx.lineTo(x + 195, 18);
+    ctx.lineTo(x, y + 3);
+    ctx.fill();
+  }
+
+  drawNightLamps(design, sprite, braking) {
+    const { ctx } = this;
+    if (!sprite) {
+      this.drawLights(design, braking);
+      return;
+    }
+    const lamps = [
+      [sprite.headlight, '#fff2cc', '#fff4cda8', 12],
+      [sprite.brakeLight, braking ? '#ffae98' : '#f46659', braking ? '#ff473ecc' : '#ff473e70', braking ? 14 : 9],
+    ];
+    for (const [[x, y], core, halo, size] of lamps) {
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, size);
+      glow.addColorStop(0, halo);
+      glow.addColorStop(1, '#0000');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - size, y - size, size * 2, size * 2);
+      ctx.fillStyle = core;
+      ctx.beginPath();
+      ctx.ellipse(x, y, 4, 1.5, 0.08, 0, TAU);
+      ctx.fill();
+    }
   }
 
   drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder) {
