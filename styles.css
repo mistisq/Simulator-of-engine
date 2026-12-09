@@ -189,6 +189,8 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 }
 
 .gear-ratio { margin: 5px 0 0; color: var(--muted); font: .72rem/1.5 ui-monospace, monospace; }
+/* Reserve two lines so the gear readout cannot resize the driving canvas. */
+#gear-ratio { min-block-size: 3em; }
 
 .selected-ratio { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .selected-ratio input {
