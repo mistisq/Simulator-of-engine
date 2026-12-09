@@ -100,8 +100,9 @@ const PHYSICS_CONFIG = {
     },
   },
   thermal: {
-    thermostat: 86, derateAt: 108, fullDerateAt: 143, maxPowerLoss: 0.45, damageAt: 123, maxTemperature: 350,
-    thermalDamageRate: 0.105, overRevDamageRate: 0.85,
+    thermostat: 86, derateAt: 108, fullDerateAt: 143, maxPowerLoss: 0.45, damageAt: 118, maxTemperature: 350,
+    damageRange: 42, heatStressTime: 10, heatStressRecovery: 22, thermalDamageRate: 0.055,
+    overRevDamageRate: 0.85,
     redlineStressTime: 8, redlineRecoveryTime: 4, redlineWear: 0.014,
   },
 };
@@ -147,6 +148,7 @@ class Engine {
     this.combustion = 0;
     this.torque = 0;
     this.temperature = AMBIENT_TEMPERATURE;
+    this.heatStress = 0;
     this.tuning = TUNING_PRESETS.stock;
     this.boost = 0;
     this.health = 1;
@@ -283,10 +285,17 @@ class Engine {
     const radiator = Math.max(0, this.temperature - model.thermostat) * (0.093 + 0.0024 * speed);
     this.temperature = clamp(this.temperature + dt * (heat - convection - radiator), AMBIENT_TEMPERATURE, model.maxTemperature);
 
-    const overheat = running ? clamp((this.temperature - model.damageAt) / 35, 0, 1.5) : 0;
+    // Coolant can spike before internal parts heat up, and those parts cool more slowly.
+    const overheat = clamp((this.temperature - model.damageAt) / model.damageRange, 0, 1.5);
+    const heatTime = overheat > this.heatStress ? model.heatStressTime : model.heatStressRecovery;
+    this.heatStress += (overheat - this.heatStress) * (1 - Math.exp(-dt / heatTime));
+    const mechanicalDemand = clamp(0.22 + 0.5 * load + 0.55 * rpmFraction, 0, 1);
+    const thermalWear = running
+      ? model.thermalDamageRate * this.heatStress ** 2 * mechanicalDemand
+      : 0;
     const overRev = Math.max(0, rpmFraction - 1.055);
     this.health = Math.max(0, this.health - dt *
-      (overheat ** 2 * model.thermalDamageRate + overRev ** 2 * model.overRevDamageRate + redlineWear));
+      (thermalWear + overRev ** 2 * model.overRevDamageRate + redlineWear));
     if (!this.health) {
       this.ignition = false;
       this.limiting = false;
