@@ -1,3 +1,13 @@
+const WEATHER_SURFACES = PHYSICS_CONFIG.traction.weather;
+
+// Lengths are in metres. Changing scenery follows actual road distance.
+const SCENIC_ROUTE = [
+  ['alpine', 460, 0.05], ['village', 350, 0.32], ['lake', 620, 0.12],
+  ['river', 440, 0.42], ['alpine', 550, 0.67], ['village', 390, 0.72],
+  ['river', 520, 0.08], ['lake', 670, 0.62],
+];
+const ROUTE_LENGTH = SCENIC_ROUTE.reduce((total, [, length]) => total + length, 0);
+
 const CAR_SPRITES = {
   inline3: { x: -150, y: -139.17, width: 300, wheel: 27.2, rear: -106.52, front: 92.23, brakeLight: [-136, -76] },
   inline4: { x: -162.5, y: -109.47, width: 325, wheel: 24.89, rear: -97.95, front: 97.79, brakeLight: [-148, -65] },
@@ -103,9 +113,15 @@ class CarRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.bodies = new WeakMap();
-    this.landscape = new Image();
-    this.landscape.addEventListener('load', () => { this.distance = undefined; }, { once: true });
-    this.landscape.src = 'assets/alpine-landscape.webp';
+    this.timeOfDay = 'sunset';
+    this.weather = 'clear';
+    this.landscapes = new Map();
+    for (const scene of ['alpine', 'village', 'lake', 'river']) {
+      const image = new Image();
+      this.landscapes.set(scene, image);
+      image.addEventListener('load', () => { this.distance = undefined; }, { once: true });
+      image.src = 'assets/' + scene + '-landscape.webp';
+    }
     this.sprites = new WeakMap();
     for (const [engine, sprite] of Object.entries(CAR_SPRITES)) {
       const image = new Image();
@@ -131,7 +147,10 @@ class CarRenderer {
     if (canvas.width === width && canvas.height === height &&
       this.distance === distance && this.braking === braking &&
       this.design === design && this.playbackRate === playbackRate &&
-      this.smokeClock === smokeClock) return;
+      this.smokeClock === smokeClock && this.lastTimeOfDay === this.timeOfDay &&
+      this.lastWeather === this.weather && this.weather === 'clear') return;
+    this.lastTimeOfDay = this.timeOfDay;
+    this.lastWeather = this.weather;
     this.distance = distance;
     this.smokeClock = smokeClock;
     this.braking = braking;
@@ -152,9 +171,10 @@ class CarRenderer {
     const geometry = sprite ?? design;
     const unitsPerMeter = geometry.wheel / WHEEL_RADIUS;
     const travel = distance * unitsPerMeter;
-    this.drawLandscape(designWidth, designHeight, roadY, travel);
+    this.drawLandscape(designWidth, designHeight, roadY, distance, travel);
     this.drawRoad(designWidth, designHeight, roadY, travel, unitsPerMeter);
 
+    ctx.save();
     ctx.translate(designWidth / 2, roadY);
     this.drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder);
     if (smokeClock !== null) {
@@ -163,6 +183,8 @@ class CarRenderer {
         this.drawSmoke(geometry[axle], gearbox[axle].left.smoke, smokeClock, distance, unitsPerMeter, 0);
       }
     }
+    ctx.restore();
+    this.drawAtmosphere(designWidth, designHeight, roadY);
   }
 
   skyLayer(width, height, roadY) {
@@ -212,27 +234,31 @@ class CarRenderer {
     return canvas;
   }
 
-  drawLandscape(width, height, roadY, travel) {
+  drawLandscape(width, height, roadY, distance, travel) {
     const { ctx } = this;
-    const image = this.landscape;
-    if (image.naturalWidth) {
-      const imageHeight = roadY - 9;
-      const tileWidth = imageHeight * image.naturalWidth / image.naturalHeight;
-      const offset = travel * 0.16 % (tileWidth * 2);
-      // Mirrored neighbors share an edge, keeping the scrolling landscape continuous.
-      for (let tile = 0, x = -offset; x < width; tile++, x += tileWidth) {
-        if (x + tileWidth <= 0) continue;
-        ctx.save();
-        ctx.translate(tile % 2 ? x + tileWidth : x, 0);
-        if (tile % 2) ctx.scale(-1, 1);
-        ctx.drawImage(image, 0, 0, tileWidth, imageHeight);
-        ctx.restore();
+    let position = distance % ROUTE_LENGTH;
+    let index = 0;
+    while (position >= SCENIC_ROUTE[index][1]) {
+      position -= SCENIC_ROUTE[index][1];
+      index++;
+    }
+
+    const [scene, length, phase] = SCENIC_ROUTE[index];
+    const fallback = this.landscapes.get('alpine');
+    const image = this.landscapes.get(scene);
+    if (image.naturalWidth || fallback.naturalWidth) {
+      this.drawPanorama(image.naturalWidth ? image : fallback, width, roadY - 9, position * 5, phase);
+      const [next, , nextPhase] = SCENIC_ROUTE[(index + 1) % SCENIC_ROUTE.length];
+      const nextImage = this.landscapes.get(next);
+      const remaining = length - position;
+      if (remaining < 85 && nextImage.naturalWidth) {
+        ctx.globalAlpha = 1 - remaining / 85;
+        this.drawPanorama(nextImage, width, roadY - 9, 0, nextPhase);
+        ctx.globalAlpha = 1;
       }
     } else {
       ctx.drawImage(this.skyLayer(width, height, roadY), 0, 0, width, height);
-      this.drawRidge(width, roadY - 48, travel * 0.07, 93, '#765567');
-      this.drawRidge(width, roadY - 28, travel * 0.16 + 152, 60, '#524553');
-      this.drawRidge(width, roadY - 11, travel * 0.31 + 68, 38, '#3d393b');
+      this.drawRidge(width, roadY - 28, travel * 0.16, 60, '#524553');
       this.drawTrees(width, roadY - 12, travel * 0.5);
     }
     ctx.fillStyle = '#535653';
@@ -244,6 +270,60 @@ class CarRenderer {
       ctx.fillRect(x + 21, roadY - 15, 3, 7);
       ctx.fillStyle = '#d9a779';
       ctx.fillRect(x + 21, roadY - 15, 3, 1.5);
+    }
+  }
+
+  drawPanorama(image, width, height, travel, phase) {
+    const { ctx } = this;
+    const tileWidth = Math.max(width, height * image.naturalWidth / image.naturalHeight);
+    const offset = (travel + tileWidth * phase) % (tileWidth * 2);
+    for (let tile = 0, x = -offset; x < width; tile++, x += tileWidth) {
+      if (x + tileWidth <= 0) continue;
+      ctx.save();
+      ctx.translate(tile % 2 ? x + tileWidth : x, 0);
+      if (tile % 2) ctx.scale(-1, 1);
+      ctx.drawImage(image, 0, 0, tileWidth, height);
+      ctx.restore();
+    }
+  }
+
+  drawAtmosphere(width, height, roadY) {
+    const { ctx } = this;
+    if (this.timeOfDay !== 'sunset') {
+      ctx.fillStyle = this.timeOfDay === 'night' ? '#071226a8' : '#d8edff20';
+      ctx.fillRect(0, 0, width, height);
+    }
+    if (this.weather === 'clear') return;
+    const snow = this.weather === 'snow';
+    ctx.fillStyle = snow ? '#c9dce04d' : '#2c4e6b3d';
+    ctx.fillRect(0, 0, width, height);
+    if (snow) {
+      ctx.fillStyle = '#e1e9eb98';
+      ctx.fillRect(0, roadY - 9, width, 6);
+      ctx.fillRect(0, roadY + 53, width, 10);
+    }
+
+    const time = performance.now() / 1000;
+    ctx.beginPath();
+    for (let i = 0; i < 92; i++) {
+      const speed = snow ? 20 + i % 19 : 250 + i % 80;
+      const x = ((i * 137.3 + time * (snow ? 14 : 53)) % width);
+      const y = (i * 83.9 + time * speed) % height;
+      if (snow) {
+        const radius = 0.8 + i % 4 * 0.35;
+        ctx.moveTo(x + radius, y);
+        ctx.arc(x, y, radius, 0, TAU);
+      } else {
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + 3, y + 12);
+      }
+    }
+    if (snow) {
+      ctx.fillStyle = '#f4f9fbd4';
+      ctx.fill();
+    } else {
+      ctx.strokeStyle = '#d2e8ef9c';
+      ctx.stroke();
     }
   }
 

@@ -41,6 +41,8 @@
   const driveLayout = byId('drive-layout');
   const awdBias = byId('awd-bias');
   const roadSurface = byId('road-surface');
+  const weather = byId('weather');
+  const timeOfDay = byId('time-of-day');
   const tirePackage = byId('tire-package');
   const tractionAssist = byId('traction-assist');
   const differential = byId('differential');
@@ -239,7 +241,13 @@
   }
 
   function applyTraction() {
-    gearbox.surface = ROAD_SURFACES[roadSurface.value];
+    const surface = ROAD_SURFACES[roadSurface.value];
+    const conditions = WEATHER_SURFACES[weather.value];
+    gearbox.surface = conditions ? {
+      grip: Math.min(surface.grip, conditions.grip),
+      temperature: Math.min(surface.temperature, conditions.temperature),
+    } : surface;
+    carRenderer.weather = weather.value;
     gearbox.tires = TIRE_PACKAGES[tirePackage.value];
     gearbox.assist = TRACTION_ASSIST[tractionAssist.value];
     gearbox.differential = DIFFERENTIALS[differential.value];
@@ -297,7 +305,8 @@
     gearbox.recouple();
     applyTraction();
   });
-  for (const control of [roadSurface, tirePackage, tractionAssist, differential, splitGrip, stabilityControl]) {
+  timeOfDay.addEventListener('change', () => { carRenderer.timeOfDay = timeOfDay.value; });
+  for (const control of [weather, roadSurface, tirePackage, tractionAssist, differential, splitGrip, stabilityControl]) {
     control.addEventListener('change', applyTraction);
   }
   driveLayout.addEventListener('change', () => {
