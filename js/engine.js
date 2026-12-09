@@ -77,6 +77,7 @@ const PHYSICS_CONFIG = {
       open: { bias: 1, lock: 0, gripMismatch: 0.86, spinReserve: 1.38 },
       lsd: { bias: 3, lock: 0.76, preload: 0.78, pressureRange: 0.45, lockTime: 0.19 },
     },
+    weather: { rain: { grip: 0.58, temperature: 17 }, snow: { grip: 0.28, temperature: -4 } },
     surfaces: {
       dry: { grip: 1, temperature: 26 },
       cold: { grip: 0.88, temperature: 9 },
