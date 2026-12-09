@@ -11,6 +11,9 @@ const CAR_SPRITES = {
   v8: { x: -180, y: -108.81, width: 360, wheel: 28.39, rear: -101.83, front: 114.1, headlightPixel: [700, 109], headlightLens: 'M 666 102 L 671 103 Q 673 107 679 107 L 705 108 L 702 111 L 679 110 Q 671 110 666 102 Z', brakeLight: [-169, -65] },
 };
 
+// Bounds relative to the headlight, with room for the feathered beam and road spill.
+const HEADLIGHT_LAYER = { left: -12, top: -100, width: 280, height: 132 };
+
 const NIGHT_RIM_COLORS = ['#535860', '#2c3037', '#171b20'];
 const NIGHT_GOLD_RIM_COLORS = ['#817355', '#5c4c32', '#3b2c23'];
 const DEFAULT_RIM_COLORS = ['#979da6', '#50555e', '#292d35'];
@@ -181,10 +184,14 @@ class CarRenderer {
     ctx.translate(designWidth / 2, roadY);
     const night = this.timeOfDay === 'night';
     const lights = night && sprite ? this.nightLightLayers(sprite) : null;
-    if (lights) ctx.drawImage(lights.beam, sprite.headlight[0], -100, 195, 120);
     this.drawWheelSpray(geometry, gearbox.speed, weatherTime);
     this.drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder, night);
-    if (lights) ctx.drawImage(braking ? lights.brake : lights.lamps, -200, -110, 400, 110);
+    if (lights) {
+      const { left, top, width, height } = HEADLIGHT_LAYER;
+      // The bumper used to hide the beam's origin when it was drawn behind the car.
+      ctx.drawImage(lights.beam, sprite.headlight[0] + left, top, width, height);
+      ctx.drawImage(braking ? lights.brake : lights.lamps, -200, -110, 400, 110);
+    }
     if (smokeClock !== null) {
       for (const axle of ['rear', 'front']) {
         this.drawSmoke(geometry[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, unitsPerMeter, -8);
@@ -547,10 +554,11 @@ class CarRenderer {
     const cached = this.nightEffects.get(sprite);
     if (cached) return cached;
     const beam = document.createElement('canvas');
-    beam.width = 390;
-    beam.height = 240;
+    const { left, top, width, height } = HEADLIGHT_LAYER;
+    beam.width = width * 2;
+    beam.height = height * 2;
     const beamContext = beam.getContext('2d');
-    beamContext.setTransform(2, 0, 0, 2, -sprite.headlight[0] * 2, 200);
+    beamContext.setTransform(2, 0, 0, 2, -2 * (sprite.headlight[0] + left), -2 * top);
     this.drawHeadlightBeam(sprite, beamContext);
 
     const lampLayer = braking => {
@@ -582,17 +590,42 @@ class CarRenderer {
 
   drawHeadlightBeam(sprite, ctx) {
     const [x, y] = sprite.headlight;
-    const beam = ctx.createLinearGradient(x, 0, x + 195, 0);
-    beam.addColorStop(0, '#ffefbe5c');
-    beam.addColorStop(0.4, '#ffefbe26');
-    beam.addColorStop(1, '#ffefbe00');
+    // Most of the light lands on the road, with only a faint beam visible in the air.
+    ctx.save();
+    ctx.translate(x + 146, 10);
+    ctx.scale(108, 16);
+    const spill = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    spill.addColorStop(0, '#fff0c84d');
+    spill.addColorStop(0.37, '#fff0c830');
+    spill.addColorStop(1, '#fff0c800');
+    ctx.fillStyle = spill;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+
+    const beam = ctx.createLinearGradient(x, 0, x + 220, 0);
+    beam.addColorStop(0, '#fff4db73');
+    beam.addColorStop(0.10, '#fff0d149');
+    beam.addColorStop(0.42, '#fff0c82e');
+    beam.addColorStop(1, '#fff0c800');
+    ctx.save();
+    // Blur once on the cached layer to soften the upper cutoff and lower edge.
+    ctx.filter = 'blur(5px)';
     ctx.fillStyle = beam;
     ctx.beginPath();
-    ctx.moveTo(x, y - 2);
-    ctx.lineTo(x + 195, y + 25);
-    ctx.lineTo(x + 195, 18);
-    ctx.lineTo(x, y + 1.5);
+    ctx.moveTo(x - 1, y - 1.5);
+    ctx.quadraticCurveTo(x + 75, y + 9, x + 220, -6);
+    ctx.lineTo(x + 220, 18);
+    ctx.quadraticCurveTo(x + 77, y + 21, x - 1, y + 2.5);
+    ctx.closePath();
     ctx.fill();
+    ctx.restore();
+
+    const bloom = ctx.createRadialGradient(x, y, 0, x, y, 10);
+    bloom.addColorStop(0, '#fff5e2a6');
+    bloom.addColorStop(0.35, '#fff5e24d');
+    bloom.addColorStop(1, '#fff5e200');
+    ctx.fillStyle = bloom;
+    ctx.fillRect(x - 10, y - 10, 20, 20);
   }
 
   drawNightLamps(sprite, braking, ctx) {
@@ -605,9 +638,10 @@ class CarRenderer {
     ctx.drawImage(sprite.image, 0, 0);
     const [headX, headY] = sprite.headlightPixel;
     const lensLight = ctx.createRadialGradient(headX, headY, 0, headX, headY, 34);
-    lensLight.addColorStop(0, '#fff4dbdc');
-    lensLight.addColorStop(0.4, '#fff4db90');
-    lensLight.addColorStop(1, '#fff4db18');
+    lensLight.addColorStop(0, '#fffdf4f5');
+    lensLight.addColorStop(0.24, '#fff9e9cc');
+    lensLight.addColorStop(0.62, '#fff4db55');
+    lensLight.addColorStop(1, '#fff4db00');
     ctx.fillStyle = lensLight;
     ctx.fill(sprite.lens);
     ctx.restore();
