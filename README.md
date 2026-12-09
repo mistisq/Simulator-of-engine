@@ -34,6 +34,8 @@ The animation follows your display refresh rate and smooths motion between physi
 
 Telemetry shows crankshaft torque after internal friction and before drivetrain load. Negative torque on overrun shows engine braking. Horsepower is derived from torque and shaft speed. Coolant starts at 22 °C, warms with combustion, and cools with airflow and after shutdown.
 
+High coolant temperature temporarily reduces power. Sustained overheating builds internal heat stress, which causes permanent engine wear faster under load and at high RPM. Switching off stops heat-related wear while the engine cools. Restarting while it is still hot can resume wear, and cooling restores only the temporary power loss.
+
 ## Engine model
 
 `PHYSICS_CONFIG` in `js/engine.js` collects engine curves and inertia, gear ratios and final drive, clutch behavior, rev limits, and thermal thresholds. Its `traction` settings cover drivetrain splits, differentials, surface grip and temperature, tire compounds, and smoke thresholds. The simulator caps each elapsed update at 0.05 seconds and runs moving physics in smaller fixed steps.
