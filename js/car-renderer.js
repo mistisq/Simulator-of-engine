@@ -108,6 +108,7 @@ class CarRenderer {
     this.timeOfDay = 'sunset';
     this.weather = 'clear';
     this.landscape = new Image();
+    this.litLandscapes = new Map();
     this.landscape.addEventListener('load', () => { this.distance = undefined; }, { once: true });
     this.landscape.src = 'assets/alpine-landscape.webp';
     this.sprites = new WeakMap();
@@ -229,7 +230,7 @@ class CarRenderer {
   drawLandscape(width, height, roadY, travel) {
     const { ctx } = this;
     if (this.landscape.naturalWidth) {
-      this.drawPanorama(this.landscape, width, roadY - 9, travel * 0.16);
+      this.drawPanorama(this.litLandscape(), width, roadY - 9, travel * 0.16);
     } else {
       ctx.drawImage(this.skyLayer(width, height, roadY), 0, 0, width, height);
       this.drawRidge(width, roadY - 28, travel * 0.16, 60, '#524553');
@@ -247,9 +248,43 @@ class CarRenderer {
     }
   }
 
+  litLandscape() {
+    if (this.timeOfDay === 'sunset') return this.landscape;
+    const cached = this.litLandscapes.get(this.timeOfDay);
+    if (cached) return cached;
+
+    // Grade the whole panorama once so every scrolling tile shares the same light.
+    const night = this.timeOfDay === 'night';
+    const canvas = document.createElement('canvas');
+    canvas.width = this.landscape.naturalWidth;
+    canvas.height = this.landscape.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.filter = night
+      ? 'grayscale(0.85) brightness(0.30) contrast(1.12)'
+      : 'saturate(0.70) brightness(1.12)';
+    ctx.drawImage(this.landscape, 0, 0);
+    ctx.filter = 'none';
+
+    const light = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    if (night) {
+      light.addColorStop(0, '#081630de');
+      light.addColorStop(0.42, '#25395470');
+      light.addColorStop(1, '#12233765');
+    } else {
+      light.addColorStop(0, '#a7d2f1b0');
+      light.addColorStop(0.40, '#cfe6f370');
+      light.addColorStop(0.66, '#d9edf41c');
+      light.addColorStop(1, '#d9edf400');
+    }
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    this.litLandscapes.set(this.timeOfDay, canvas);
+    return canvas;
+  }
+
   drawPanorama(image, width, height, travel) {
     const { ctx } = this;
-    const tileWidth = Math.max(width, height * image.naturalWidth / image.naturalHeight);
+    const tileWidth = Math.max(width, height * (image.naturalWidth ?? image.width) / (image.naturalHeight ?? image.height));
     const period = tileWidth * 2;
     const offset = travel % period;
     for (let tile = 0, x = -offset; x < width; tile++, x += tileWidth) {
@@ -265,12 +300,10 @@ class CarRenderer {
   drawLighting(width, height, roadY) {
     const { ctx } = this;
     const night = this.timeOfDay === 'night';
-    const day = this.timeOfDay === 'day';
-    const sky = ctx.createLinearGradient(0, 0, 0, roadY);
-    sky.addColorStop(0, night ? '#14234091' : day ? '#ecf7ff30' : '#fff2d42b');
-    sky.addColorStop(1, night ? '#21395865' : day ? '#e2f2ff1a' : '#ffe8bf12');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, roadY - 9);
+    if (!this.landscape.naturalWidth && this.timeOfDay !== 'sunset') {
+      ctx.fillStyle = night ? '#101e39a8' : '#cde8fa61';
+      ctx.fillRect(0, 0, width, roadY - 9);
+    }
 
     if (night) {
       ctx.fillStyle = '#14243b50';
