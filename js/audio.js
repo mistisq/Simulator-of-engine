@@ -37,14 +37,20 @@ class EngineAudio {
     rumbleCut.Q.value = 0.35;
     this.exhaustLevel = context.createGain();
     this.exhaustLevel.gain.value = 0;
-    this.exhaustTone.connect(rumbleCut).connect(this.exhaustLevel).connect(this.volume);
+    this.exhaustResonance = context.createBiquadFilter();
+    this.exhaustResonance.type = 'peaking';
+    this.exhaustResonance.Q.value = 0.9;
+    this.exhaustTone.connect(rumbleCut).connect(this.exhaustResonance).connect(this.exhaustLevel).connect(this.volume);
     this.intakeTone = context.createBiquadFilter();
     this.intakeTone.type = 'bandpass';
     this.intakeTone.Q.value = 0.65;
     this.intakeLevel = context.createGain();
     this.intakeLevel.gain.value = 0;
     this.intakeTone.connect(this.intakeLevel).connect(this.volume);
-    this.volume.connect(context.destination);
+    const limiter = context.createDynamicsCompressor();
+    limiter.threshold.value = -12;
+    limiter.ratio.value = 5;
+    this.volume.connect(limiter).connect(context.destination);
 
     const noiseBuffer = context.createBuffer(1, context.sampleRate, context.sampleRate);
     const noise = noiseBuffer.getChannelData(0);
@@ -80,9 +86,11 @@ class EngineAudio {
     const buffer = this.context.createBuffer(config.banks ? 2 : 1, frames, sampleRate);
     const channels = Array.from({ length: buffer.numberOfChannels }, (_, ch) => buffer.getChannelData(ch));
     const count = config.firingOrder.length;
-    const bodyHz = config.resonanceHz ?? { 3: 108, 4: 130, 6: 157, 8: 86 }[count];
+    const bodyHz = config.resonanceHz ?? { 3: 108, 4: 130, 5: 112, 6: 157, 8: 86 }[count];
     const pulse = new Float32Array(Math.round(sampleRate * 0.049));
 
+    let turbulence = 0;
+    let seed = 7829;
     // A short pressure burst excites the lower exhaust resonance, then rings down.
     for (let i = 0; i < pulse.length; i++) {
       const t = i / sampleRate;
@@ -90,7 +98,12 @@ class EngineAudio {
       const body = Math.sin(TAU * bodyHz * t) * Math.exp(-t * 116);
       const bark = 0.29 * Math.sin(TAU * bodyHz * 2.35 * t) * Math.exp(-t * 295);
       const snap = 0.12 * Math.sin(TAU * 720 * t) * Math.exp(-t * 810);
-      pulse[i] = attack * (body + bark + snap) * (1 - (i / pulse.length) ** 4);
+      seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+      turbulence = 0.72 * turbulence + 0.28 * (seed / 2147483648 - 1);
+      const rush = 0.32 * turbulence * Math.exp(-t * 225);
+      const reflected = Math.max(0, t - 0.0045);
+      const echo = 0.24 * Math.sin(TAU * bodyHz * reflected) * Math.exp(-reflected * 180);
+      pulse[i] = attack * (body + bark + snap + rush + echo) * (1 - (i / pulse.length) ** 4);
     }
 
     // Vary successive cycles slightly and keep each bank's pulse pattern in stereo.
@@ -123,7 +136,7 @@ class EngineAudio {
 
   update(engine) {
     if (!this.enabled || document.hidden) return;
-    const { rpm, combustion, config, boost, state } = engine;
+    const { rpm, combustion, config, boost, state, lastThrottle, limiting } = engine;
     const now = this.context.currentTime;
     const changedConfig = this.config !== config;
     if (!changedConfig && now - (this.lastUpdate ?? -Infinity) < 0.022) return;
@@ -138,11 +151,17 @@ class EngineAudio {
 
     const cranking = state === 'starting';
     const running = state === 'running';
-    this.exhaust.playbackRate.setTargetAtTime(rate, now, 0.026);
-    this.exhaustTone.frequency.setTargetAtTime(430 + rpm * 0.078 + combustion * 570, now, 0.05);
-    this.exhaustLevel.gain.setTargetAtTime(running ? 0.14 + 0.49 * Math.sqrt(combustion) : 0, now, 0.026);
+    const idleTexture = Math.max(0, 1 - rpm / 1800);
+    const idleFlutter = 1 + idleTexture * 0.018 * Math.sin(now * 26);
+    const load = Math.sqrt(combustion * lastThrottle);
+    const resonance = config.resonanceHz ?? { 3: 108, 4: 130, 5: 112, 6: 157, 8: 86 }[config.firingOrder.length];
+    this.exhaust.playbackRate.setTargetAtTime(rate * idleFlutter, now, 0.026);
+    this.exhaustResonance.frequency.setTargetAtTime(resonance, now, 0.05);
+    this.exhaustResonance.gain.setTargetAtTime(2 + 4 * load, now, 0.05);
+    this.exhaustTone.frequency.setTargetAtTime(310 + rpm * 0.1 + load * 850, now, 0.05);
+    this.exhaustLevel.gain.setTargetAtTime(running && !limiting ? 0.16 + 0.39 * load + 0.12 * Math.sqrt(combustion) : 0, now, 0.026);
     this.intakeTone.frequency.setTargetAtTime(600 + rpm * 0.115 + boost * 7, now, 0.062);
-    this.intakeLevel.gain.setTargetAtTime(running ? 0.03 + 0.29 * combustion + 0.002 * boost : 0, now, 0.05);
+    this.intakeLevel.gain.setTargetAtTime(running ? 0.022 + 0.32 * load + 0.0016 * boost : 0, now, 0.05);
     this.starter.frequency.setTargetAtTime(95 + rpm * 0.19, now, 0.03);
     this.starterLevel.gain.setTargetAtTime(cranking ? 0.135 : 0, now, 0.024);
     this.volume.gain.setTargetAtTime(running || cranking ? 0.58 : 0, now, 0.035);
