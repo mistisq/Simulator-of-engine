@@ -170,7 +170,18 @@ class CarRenderer {
     ctx.save();
     ctx.translate(designWidth / 2, roadY);
     this.drawWheelSpray(geometry, gearbox.speed, weatherTime);
+    ctx.save();
+    if (this.timeOfDay === 'night') ctx.filter = 'brightness(0.53) saturate(0.76)';
     this.drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder);
+    ctx.restore();
+    if (this.timeOfDay === 'night' && braking && sprite) {
+      const [x, y] = sprite.brakeLight;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, 9);
+      glow.addColorStop(0, '#ff6957ac');
+      glow.addColorStop(1, '#ff695700');
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 9, y - 9, 18, 18);
+    }
     if (smokeClock !== null) {
       for (const axle of ['rear', 'front']) {
         this.drawSmoke(geometry[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, unitsPerMeter, -8);

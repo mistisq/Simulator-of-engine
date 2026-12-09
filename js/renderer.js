@@ -25,11 +25,15 @@ class EngineRenderer {
     const ctx = piston.getContext('2d');
     ctx.scale(3, 3);
     const metal = ctx.createLinearGradient(0, 0, 52, 0);
-    metal.addColorStop(0, '#8d7868');
-    metal.addColorStop(0.43, '#dfc8a8');
-    metal.addColorStop(1, '#79695b');
+    metal.addColorStop(0, '#6c777c');
+    metal.addColorStop(0.24, '#b0bec3');
+    metal.addColorStop(0.43, '#f1eee2');
+    metal.addColorStop(0.7, '#adb9bd');
+    metal.addColorStop(1, '#566166');
     ctx.fillStyle = metal;
     ctx.fillRect(0, 0, 52, 22);
+    ctx.fillStyle = '#f5eee0';
+    ctx.fillRect(0, 0, 52, 1);
     ctx.fillStyle = '#323d3d';
     ctx.fillRect(0, 4, 52, 2);
     ctx.fillRect(0, 9, 52, 2);
@@ -77,7 +81,13 @@ class EngineRenderer {
     const scale = Math.min(width / designWidth, height / designHeight, 1.45);
 
     ctx.setTransform(pixelWidth / width, 0, 0, pixelHeight / height, 0, 0);
-    ctx.clearRect(0, 0, width, height);
+    const light = ctx.createRadialGradient(width / 2, height * 0.46, 10,
+      width / 2, height * 0.46, Math.max(width, height) * 0.62);
+    light.addColorStop(0, '#49403b');
+    light.addColorStop(0.55, '#302b2d');
+    light.addColorStop(1, '#19171c');
+    ctx.fillStyle = light;
+    ctx.fillRect(0, 0, width, height);
     ctx.translate((width - designWidth * scale) / 2, (height - designHeight * scale) / 2);
     ctx.scale(scale, scale);
 
@@ -215,8 +225,9 @@ class EngineRenderer {
 
   drawCrank(phase) {
     const { ctx } = this;
-    this.circle(0, 0, 34, '#2e2727', '#806957');
-    this.circle(0, 0, 30, '#382d2b', '#55443e');
+    this.circle(0, 0, 34, '#27262a', '#a38a72');
+    this.circle(0, 0, 30, '#373339', '#696069');
+    this.circle(0, 0, 25, '#2e2b30', '#4a454b');
     ctx.save();
     ctx.rotate(-phase);
     ctx.fillStyle = '#766454';
@@ -235,7 +246,12 @@ class EngineRenderer {
     const color = active ? this.strokeColors[stroke] : '#808c89';
     const flash = active && phase < Math.PI / 2 ? cylinder.flash / IGNITION_FLASH_SECONDS : 0;
 
-    ctx.fillStyle = '#211c1e';
+    const bore = ctx.createLinearGradient(-30, 0, 30, 0);
+    bore.addColorStop(0, '#101217');
+    bore.addColorStop(0.22, '#34353a');
+    bore.addColorStop(0.54, '#25262c');
+    bore.addColorStop(1, '#121317');
+    ctx.fillStyle = bore;
     ctx.fillRect(-30, -122, 60, 101);
     ctx.fillStyle = '#775d4f';
     ctx.fillRect(-34, -120, 4, 97);
@@ -252,19 +268,22 @@ class EngineRenderer {
     ctx.lineTo(30, -21);
     ctx.stroke();
 
-    ctx.fillStyle = color;
-    ctx.globalAlpha = active ? 0.14 + flash * (slowMotion ? 0.15 : 0.04) : 0.05;
+    const gas = ctx.createLinearGradient(0, -120, 0, pistonY - 10);
+    gas.addColorStop(0, color);
+    gas.addColorStop(1, color + '30');
+    ctx.fillStyle = gas;
+    ctx.globalAlpha = active ? 0.25 + flash * (slowMotion ? 0.22 : 0.09) : 0.06;
     ctx.fillRect(-28, -120, 56, pistonY + 110);
     ctx.globalAlpha = 1;
 
     ctx.lineWidth = 11;
-    ctx.strokeStyle = '#b2a08a';
+    ctx.strokeStyle = '#aeb4b4';
     ctx.beginPath();
     ctx.moveTo(pinX, pinY);
     ctx.lineTo(0, pistonY);
     ctx.stroke();
     ctx.lineWidth = 3;
-    ctx.strokeStyle = '#706154';
+    ctx.strokeStyle = '#596369';
     ctx.stroke();
     this.circle(pinX, pinY, 8, '#354143', '#a0acaa');
     ctx.drawImage(this.piston, -26, pistonY - 10, 52, 22);
