@@ -103,6 +103,9 @@ class CarRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.bodies = new WeakMap();
+    this.landscape = new Image();
+    this.landscape.addEventListener('load', () => { this.distance = undefined; }, { once: true });
+    this.landscape.src = 'assets/alpine-landscape.webp';
     this.sprites = new WeakMap();
     for (const [engine, sprite] of Object.entries(CAR_SPRITES)) {
       const image = new Image();
@@ -211,45 +214,37 @@ class CarRenderer {
 
   drawLandscape(width, height, roadY, travel) {
     const { ctx } = this;
-    ctx.drawImage(this.skyLayer(width, height, roadY), 0, 0, width, height);
-    this.drawRidge(width, roadY - 48, travel * 0.07, 93, '#765567');
-    this.drawRidge(width, roadY - 28, travel * 0.16 + 152, 60, '#524553');
-    this.drawRidge(width, roadY - 11, travel * 0.31 + 68, 38, '#3d393b');
-    this.drawTrees(width, roadY - 12, travel * 0.5);
-    ctx.fillStyle = '#2c282d';
+    const image = this.landscape;
+    if (image.naturalWidth) {
+      const imageHeight = roadY - 9;
+      const tileWidth = imageHeight * image.naturalWidth / image.naturalHeight;
+      const offset = travel * 0.16 % (tileWidth * 2);
+      // Mirrored neighbors share an edge, keeping the scrolling landscape continuous.
+      for (let tile = 0, x = -offset; x < width; tile++, x += tileWidth) {
+        if (x + tileWidth <= 0) continue;
+        ctx.save();
+        ctx.translate(tile % 2 ? x + tileWidth : x, 0);
+        if (tile % 2) ctx.scale(-1, 1);
+        ctx.drawImage(image, 0, 0, tileWidth, imageHeight);
+        ctx.restore();
+      }
+    } else {
+      ctx.drawImage(this.skyLayer(width, height, roadY), 0, 0, width, height);
+      this.drawRidge(width, roadY - 48, travel * 0.07, 93, '#765567');
+      this.drawRidge(width, roadY - 28, travel * 0.16 + 152, 60, '#524553');
+      this.drawRidge(width, roadY - 11, travel * 0.31 + 68, 38, '#3d393b');
+      this.drawTrees(width, roadY - 12, travel * 0.5);
+    }
+    ctx.fillStyle = '#535653';
     ctx.fillRect(0, roadY - 14, width, 5);
-    ctx.fillStyle = '#ad88706b';
+    ctx.fillStyle = '#d7c6a68c';
     ctx.fillRect(0, roadY - 14, width, 1);
     for (let x = -(travel * 0.83 % 96); x < width; x += 96) {
-      ctx.fillStyle = '#46353a';
+      ctx.fillStyle = '#515753';
       ctx.fillRect(x + 21, roadY - 15, 3, 7);
       ctx.fillStyle = '#d9a779';
       ctx.fillRect(x + 21, roadY - 15, 3, 1.5);
     }
-    const cabinX = width * 0.19 - (travel * 0.33) % (width + 170);
-    const cabinY = roadY - 16;
-    this.drawCabin(cabinX < -75 ? cabinX + width + 170 : cabinX, cabinY);
-  }
-
-  drawCabin(x, y) {
-    const { ctx } = this;
-    ctx.fillStyle = '#443636';
-    ctx.fillRect(x, y - 15, 34, 15);
-    ctx.fillRect(x + 23, y - 26, 4, 9);
-    ctx.fillStyle = '#594346';
-    ctx.beginPath();
-    ctx.moveTo(x - 4, y - 15);
-    ctx.lineTo(x + 14, y - 28);
-    ctx.lineTo(x + 38, y - 15);
-    ctx.closePath();
-    ctx.fill();
-    ctx.fillStyle = '#d9a375';
-    ctx.fillRect(x + 5, y - 11, 5, 5);
-    ctx.fillRect(x + 23, y - 11, 5, 5);
-    ctx.fillStyle = '#694e48';
-    ctx.fillRect(x + 7, y - 11, 1, 5);
-    ctx.fillRect(x + 25, y - 11, 1, 5);
-    ctx.fillRect(x + 14, y - 10, 5, 10);
   }
 
   drawRidge(width, y, travel, rise, color) {
@@ -290,18 +285,18 @@ class CarRenderer {
   drawRoad(width, height, y, travel, unitsPerMeter) {
     const { ctx } = this;
     const road = ctx.createLinearGradient(0, y - 10, 0, y + 72);
-    road.addColorStop(0, '#564446');
-    road.addColorStop(0.14, '#423539');
-    road.addColorStop(1, '#2a2329');
+    road.addColorStop(0, '#5c5c58');
+    road.addColorStop(0.14, '#414343');
+    road.addColorStop(1, '#25292b');
     ctx.fillStyle = road;
     ctx.fillRect(0, y - 10, width, height - y + 10);
-    ctx.fillStyle = '#b59077';
+    ctx.fillStyle = '#d1c7ab';
     ctx.fillRect(0, y - 9, width, 1.5);
-    ctx.fillStyle = '#483b415f';
+    ctx.fillStyle = '#6c6e6835';
     ctx.fillRect(0, y + 52, width, 14);
-    ctx.fillStyle = '#ba94754d';
+    ctx.fillStyle = '#c7c4ae40';
     ctx.fillRect(0, y + 53, width, 1);
-    ctx.fillStyle = '#c5a18b60';
+    ctx.fillStyle = '#e4d9bb81';
     const spacing = 8 * unitsPerMeter;
     for (let x = -(travel % spacing); x < width; x += spacing) {
       ctx.fillRect(x, y + 37, 3 * unitsPerMeter, 2);
