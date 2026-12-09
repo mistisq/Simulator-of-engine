@@ -163,10 +163,12 @@ class CarRenderer {
     this.drawRoad(designWidth, designHeight, roadY, travel, unitsPerMeter);
     this.drawLighting(designWidth, designHeight, roadY);
     const weatherTime = performance.now() / 1000 * playbackRate;
+    this.drawRoadWeather(designWidth, roadY, travel, weatherTime);
     this.drawPrecipitation(designWidth, designHeight, weatherTime, false);
 
     ctx.save();
     ctx.translate(designWidth / 2, roadY);
+    this.drawWheelSpray(geometry, gearbox.speed, weatherTime);
     this.drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder);
     if (smokeClock !== null) {
       for (const axle of ['rear', 'front']) {
@@ -290,6 +292,70 @@ class CarRenderer {
     road.addColorStop(1, snow ? '#e4edf27d' : '#16293574');
     ctx.fillStyle = road;
     ctx.fillRect(0, roadY - 10, width, height - roadY + 10);
+  }
+
+  drawRoadWeather(width, roadY, travel, time) {
+    const { ctx } = this;
+    if (this.weather === 'snow') {
+      // Uneven banks stay anchored to the road as it scrolls.
+      const period = 74;
+      for (let x = -(travel % period) - period; x < width; x += period) {
+        ctx.fillStyle = '#b9c5cd';
+        ctx.beginPath();
+        ctx.moveTo(x, roadY - 9);
+        ctx.bezierCurveTo(x + 20, roadY - 20, x + 49, roadY - 11, x + period, roadY - 9);
+        ctx.lineTo(x + period, roadY - 6);
+        ctx.lineTo(x, roadY - 6);
+        ctx.fill();
+        ctx.fillStyle = '#e4edf0a8';
+        ctx.fillRect(x + 14, roadY - 12, 32, 1);
+        ctx.fillStyle = '#cfdae29c';
+        ctx.beginPath();
+        ctx.ellipse(x + 29, roadY + 59, 38, 3.6, 0, 0, TAU);
+        ctx.fill();
+      }
+      return;
+    }
+    if (this.weather !== 'rain') return;
+
+    const period = 210;
+    for (let x = -(travel % period) - period; x < width; x += period) {
+      ctx.fillStyle = '#9fb5c239';
+      ctx.beginPath();
+      ctx.ellipse(x + 55, roadY + 24, 45, 3.5, 0, 0, TAU);
+      ctx.ellipse(x + 148, roadY + 48, 32, 2.5, 0, 0, TAU);
+      ctx.fill();
+      for (let i = 0; i < 5; i++) {
+        const age = (time * (1.7 + i * 0.12) + i * 0.31) % 1;
+        ctx.globalAlpha = (1 - age) * 0.62;
+        ctx.strokeStyle = '#cbdce3';
+        ctx.lineWidth = 0.7;
+        ctx.beginPath();
+        ctx.ellipse(x + 24 + i * 39, roadY + 14 + (i * 19) % 41, 0.7 + age * 5, 0.4 + age * 1.5, 0, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  drawWheelSpray(geometry, speed, time) {
+    if (this.weather === 'clear' || speed < 0.5) return;
+    const { ctx } = this;
+    const snow = this.weather === 'snow';
+    const strength = clamp(speed / 22, 0, 1);
+    ctx.fillStyle = snow ? '#e7eef2' : '#bad0dc';
+    for (const axle of [geometry.rear, geometry.front]) {
+      for (let i = 0; i < 16; i++) {
+        const age = (time * (2.4 + i % 4 * 0.34) + i * 0.618) % 1;
+        const x = axle - 3 - age * (8 + strength * (50 + i % 5 * 7));
+        const y = -1 - Math.sin(age * Math.PI) * strength * (4 + i % 7 * 2);
+        ctx.globalAlpha = (1 - age) * strength * (snow ? 0.52 : 0.42);
+        ctx.beginPath();
+        ctx.ellipse(x, y, 0.7 + age * (snow ? 2.2 : 3.2), 0.45 + age * 0.65, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.globalAlpha = 1;
   }
 
   drawPrecipitation(width, height, time, near) {
