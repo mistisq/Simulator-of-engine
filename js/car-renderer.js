@@ -10,6 +10,8 @@ const CAR_SPRITES = {
   v8: { x: -180, y: -108.81, width: 360, wheel: 28.39, rear: -101.83, front: 114.1, headlight: [166, -56], brakeLight: [-169, -65] },
 };
 
+const NIGHT_RIM_COLORS = ['#535860', '#2c3037', '#171b20'];
+const NIGHT_GOLD_RIM_COLORS = ['#817355', '#5c4c32', '#3b2c23'];
 const DEFAULT_RIM_COLORS = ['#979da6', '#50555e', '#292d35'];
 
 const CAR_DESIGNS = {
@@ -105,6 +107,8 @@ class CarRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.bodies = new WeakMap();
+    this.nightBodies = new WeakMap();
+    this.nightEffects = new WeakMap();
     this.timeOfDay = 'sunset';
     this.weather = 'clear';
     this.landscape = new Image();
@@ -170,13 +174,11 @@ class CarRenderer {
     ctx.save();
     ctx.translate(designWidth / 2, roadY);
     const night = this.timeOfDay === 'night';
-    if (night && sprite) this.drawHeadlightBeam(sprite);
+    const lights = night && sprite ? this.nightLightLayers(sprite) : null;
+    if (lights) ctx.drawImage(lights.beam, sprite.headlight[0], -100, 195, 120);
     this.drawWheelSpray(geometry, gearbox.speed, weatherTime);
-    ctx.save();
-    if (night) ctx.filter = 'brightness(0.53) saturate(0.76)';
-    this.drawCar(distance, gearbox, design, sprite, braking && !night, playbackRate, frameRemainder);
-    ctx.restore();
-    if (night) this.drawNightLamps(design, sprite, braking);
+    this.drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder, night);
+    if (lights) ctx.drawImage(braking ? lights.brake : lights.lamps, -200, -110, 400, 110);
     if (smokeClock !== null) {
       for (const axle of ['rear', 'front']) {
         this.drawSmoke(geometry[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, unitsPerMeter, -8);
@@ -535,8 +537,44 @@ class CarRenderer {
     ctx.globalAlpha = 1;
   }
 
-  drawHeadlightBeam(sprite) {
-    const { ctx } = this;
+  nightLightLayers(sprite) {
+    const cached = this.nightEffects.get(sprite);
+    if (cached) return cached;
+    const beam = document.createElement('canvas');
+    beam.width = 390;
+    beam.height = 240;
+    const beamContext = beam.getContext('2d');
+    beamContext.setTransform(2, 0, 0, 2, -sprite.headlight[0] * 2, 200);
+    this.drawHeadlightBeam(sprite, beamContext);
+
+    const lampLayer = braking => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 800;
+      canvas.height = 220;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(2, 0, 0, 2, 400, 220);
+      this.drawNightLamps(sprite, braking, ctx);
+      return canvas;
+    };
+    const layers = { beam, lamps: lampLayer(false), brake: lampLayer(true) };
+    this.nightEffects.set(sprite, layers);
+    return layers;
+  }
+
+  nightBody(image) {
+    const cached = this.nightBodies.get(image);
+    if (cached) return cached;
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth ?? image.width;
+    canvas.height = image.naturalHeight ?? image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.filter = 'brightness(0.53) saturate(0.76)';
+    ctx.drawImage(image, 0, 0);
+    this.nightBodies.set(image, canvas);
+    return canvas;
+  }
+
+  drawHeadlightBeam(sprite, ctx) {
     const [x, y] = sprite.headlight;
     const beam = ctx.createLinearGradient(x, 0, x + 195, 0);
     beam.addColorStop(0, '#ffefbe5c');
@@ -551,12 +589,7 @@ class CarRenderer {
     ctx.fill();
   }
 
-  drawNightLamps(design, sprite, braking) {
-    const { ctx } = this;
-    if (!sprite) {
-      this.drawLights(design, braking);
-      return;
-    }
+  drawNightLamps(sprite, braking, ctx) {
     const lamps = [
       [sprite.headlight, '#fff2cc', '#fff4cda8', 12],
       [sprite.brakeLight, braking ? '#ffae98' : '#f46659', braking ? '#ff473ecc' : '#ff473e70', braking ? 14 : 9],
@@ -574,7 +607,7 @@ class CarRenderer {
     }
   }
 
-  drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder) {
+  drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder, night) {
     const { ctx } = this;
     const geometry = sprite ?? design;
     const shadowWidth = (geometry.front - geometry.rear) / 2 + 47;
@@ -590,7 +623,10 @@ class CarRenderer {
     ctx.fill();
     ctx.restore();
 
-    if (!sprite) ctx.drawImage(this.bodyLayer(design), -200, -120, 400, 110);
+    if (!sprite) {
+      const body = this.bodyLayer(design);
+      ctx.drawImage(night ? this.nightBody(body) : body, -200, -120, 400, 110);
+    }
 
     const radius = geometry.wheel;
     for (const axle of ['rear', 'front']) {
@@ -602,14 +638,14 @@ class CarRenderer {
       ctx.save();
       ctx.translate(geometry[axle], -radius);
       if (!sprite) this.drawWheelArch(radius);
-      this.drawWheel(radius, rotation, blur, design.spokes, design.rim);
+      this.drawWheel(radius, rotation, blur, design.spokes, design.rim, night);
       ctx.restore();
     }
 
     if (sprite) {
-      ctx.drawImage(sprite.image, sprite.x, sprite.y, sprite.width,
+      ctx.drawImage(night ? this.nightBody(sprite.image) : sprite.image, sprite.x, sprite.y, sprite.width,
         sprite.width * sprite.image.naturalHeight / sprite.image.naturalWidth);
-      if (braking) {
+      if (braking && !night) {
         const [x, y] = sprite.brakeLight;
         const glow = ctx.createRadialGradient(x, y, 0, x, y, 10);
         glow.addColorStop(0, '#ff796294');
@@ -778,7 +814,7 @@ class CarRenderer {
     ctx.restore();
   }
 
-  drawWheel(radius, rotation, blur, spokes, rimColors = DEFAULT_RIM_COLORS) {
+  drawWheel(radius, rotation, blur, spokes, rimColors = DEFAULT_RIM_COLORS, night = false) {
     const { ctx } = this;
     const disc = (fraction, color) => {
       ctx.fillStyle = color;
@@ -786,18 +822,19 @@ class CarRenderer {
       ctx.arc(0, 0, radius * fraction, 0, TAU);
       ctx.fill();
     };
-    disc(1.02, '#242329');
-    disc(0.98, '#121217');
-    disc(0.9, '#24242b');
-    disc(0.79, '#303139');
+    if (night) rimColors = rimColors === DEFAULT_RIM_COLORS ? NIGHT_RIM_COLORS : NIGHT_GOLD_RIM_COLORS;
+    disc(1.02, night ? '#141419' : '#242329');
+    disc(0.98, night ? '#0a0a0e' : '#121217');
+    disc(0.9, night ? '#141419' : '#24242b');
+    disc(0.79, night ? '#191a20' : '#303139');
     const rim = ctx.createLinearGradient(0, -radius, 0, radius);
     rim.addColorStop(0, rimColors[0]);
     rim.addColorStop(0.52, rimColors[1]);
     rim.addColorStop(1, rimColors[2]);
     disc(0.72, rim);
-    disc(0.62, '#262830');
-    disc(0.53, '#52545b');
-    ctx.fillStyle = '#9c6052';
+    disc(0.62, night ? '#141619' : '#262830');
+    disc(0.53, night ? '#2c2e33' : '#52545b');
+    ctx.fillStyle = night ? '#4e3430' : '#9c6052';
     ctx.fillRect(radius * 0.36, -radius * 0.15, radius * 0.15, radius * 0.3);
     ctx.globalAlpha = blur * 0.67;
     disc(0.56, rimColors[0]);
@@ -816,13 +853,13 @@ class CarRenderer {
     }
     ctx.globalAlpha = 1;
     disc(0.23, rimColors[0]);
-    ctx.fillStyle = '#665257';
+    ctx.fillStyle = night ? '#352e32' : '#665257';
     for (let lug = 0; lug < 5; lug++) {
       ctx.beginPath();
       ctx.arc(0, radius * 0.15, radius * 0.027, 0, TAU);
       ctx.fill();
       ctx.rotate(TAU / 5);
     }
-    disc(0.08, '#55424a');
+    disc(0.08, night ? '#2c242a' : '#55424a');
   }
 }
