@@ -237,53 +237,40 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 .steering-center:hover { background: #3a2c2d; }
 .status[data-state="stress"] { color: var(--power); }
 
-.surface-picker { grid-column: 1 / -1; min-width: 0; margin: 3px 0; padding: 0; border: 0; }
-.surface-options {
+.surface-picker { grid-column: 1 / -1; min-width: 0; }
+.select-menu { min-width: 0; }
+.select-menu summary, .select-menu button {
+  min-height: 44px;
+  padding: 7px 10px;
+  border: 1px solid #685158;
+  border-radius: 6px;
+  background: linear-gradient(#392c30, #2b2226);
+  color: var(--text);
+  font: inherit;
+  font-size: .78rem;
+  cursor: pointer;
+}
+.select-menu summary { display: flex; justify-content: space-between; align-items: center; gap: 8px; list-style: none; }
+.select-menu summary::-webkit-details-marker { display: none; }
+.select-menu summary::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border: solid var(--accent);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.select-menu[open] summary::after { transform: rotate(225deg); }
+.select-menu-options {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 4px;
+  margin-top: 4px;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 9px;
+  border-radius: 8px;
   background: #21191d;
-  box-shadow: inset 0 2px 5px #130e12aa;
 }
-.surface-options label { position: relative; grid-column: span 2; cursor: pointer; }
-.surface-options label:nth-last-child(-n + 2) { grid-column: span 3; }
-.surface-options input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.surface-options span {
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 4px;
-  min-height: 44px;
-  border: 1px solid #685158;
-  border-radius: 5px;
-  background: linear-gradient(#392c30, #2b2226);
-  box-shadow: inset 0 1px #f4c99f16, 0 1px 2px #110b0f;
-  font: 600 .73rem ui-monospace, monospace;
-}
-.surface-options span::before {
-  width: 12px;
-  height: 2px;
-  border-radius: 1px;
-  background: #766164;
-  content: "";
-}
-@media (hover: hover) {
-  .surface-options label:hover span { border-color: #92747a; }
-}
-.surface-options input:checked + span {
-  background: linear-gradient(#4b382b, #35281f);
-  color: var(--accent);
-  border-color: #b89164;
-  box-shadow: inset 0 1px #efcb9533, 0 1px 2px #110b0f;
-}
-.surface-options input:checked + span::before {
-  background: var(--accent);
-  box-shadow: 0 0 6px #efcb9566;
-}
-.surface-options input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (forced-colors: active) {
-  .surface-options input:checked + span { outline: 2px solid Highlight; outline-offset: -3px; }
-}
+.select-menu button { text-align: left; overflow-wrap: anywhere; }
+.select-menu button:hover { border-color: #92747a; }
+.select-menu button[aria-pressed="true"] { background: #4a3729; border-color: var(--accent); color: var(--accent); }
