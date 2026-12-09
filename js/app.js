@@ -181,6 +181,8 @@
     response.setAttribute('aria-valuetext', responseText);
     byId('boost-control').hidden = tuning.induction === 'na';
     byId('tune-summary').textContent = preset.selectedOptions[0].text;
+    induction.dispatchEvent(new Event('select-display'));
+    preset.dispatchEvent(new Event('select-display'));
     if (engine) engine.tuning = tuning;
   }
 
@@ -237,7 +239,7 @@
   }
 
   function applyTraction() {
-    gearbox.surface = ROAD_SURFACES[roadSurface.querySelector('input:checked').value];
+    gearbox.surface = ROAD_SURFACES[roadSurface.value];
     gearbox.tires = TIRE_PACKAGES[tirePackage.value];
     gearbox.assist = TRACTION_ASSIST[tractionAssist.value];
     gearbox.differential = DIFFERENTIALS[differential.value];
