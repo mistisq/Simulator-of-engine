@@ -1,13 +1,14 @@
 const WEATHER_SURFACES = PHYSICS_CONFIG.traction.weather;
 
+// Headlight centers are measured in pixels on the original body sprites.
 const CAR_SPRITES = {
-  inline3: { x: -150, y: -139.17, width: 300, wheel: 27.2, rear: -106.52, front: 92.23, headlight: [137, -61], brakeLight: [-136, -76] },
-  inline4: { x: -162.5, y: -109.47, width: 325, wheel: 24.89, rear: -97.95, front: 97.79, headlight: [145, -56], brakeLight: [-148, -65] },
-  flat4: { x: -156, y: -109.02, width: 312, wheel: 24.74, rear: -105.51, front: 90.41, headlight: [141, -52], brakeLight: [-138, -67] },
-  inline5: { x: -173.5, y: -109.61, width: 347, wheel: 25.38, rear: -97.49, front: 114.44, headlight: [159, -53], brakeLight: [-161, -64] },
-  v6: { x: -175, y: -103.03, width: 350, wheel: 25.59, rear: -102.61, front: 104.39, headlight: [161, -49], brakeLight: [-155, -59] },
-  inline6: { x: -175, y: -105.09, width: 350, wheel: 28.18, rear: -102.75, front: 113.57, headlight: [157, -55], brakeLight: [-156, -62] },
-  v8: { x: -180, y: -108.81, width: 360, wheel: 28.39, rear: -101.83, front: 114.1, headlight: [166, -56], brakeLight: [-169, -65] },
+  inline3: { x: -150, y: -139.17, width: 300, wheel: 27.2, rear: -106.52, front: 92.23, headlightPixel: [551, 146], brakeLight: [-136, -76] },
+  inline4: { x: -162.5, y: -109.47, width: 325, wheel: 24.89, rear: -97.95, front: 97.79, headlightPixel: [613, 115], brakeLight: [-148, -65] },
+  flat4: { x: -156, y: -109.02, width: 312, wheel: 24.74, rear: -105.51, front: 90.41, headlightPixel: [574, 120], brakeLight: [-138, -67] },
+  inline5: { x: -173.5, y: -109.61, width: 347, wheel: 25.38, rear: -97.49, front: 114.44, headlightPixel: [653, 108], brakeLight: [-161, -64] },
+  v6: { x: -175, y: -103.03, width: 350, wheel: 25.59, rear: -102.61, front: 104.39, headlightPixel: [660, 91], brakeLight: [-155, -59] },
+  inline6: { x: -175, y: -105.09, width: 350, wheel: 28.18, rear: -102.75, front: 113.57, headlightPixel: [665, 109], brakeLight: [-156, -62] },
+  v8: { x: -180, y: -108.81, width: 360, wheel: 28.39, rear: -101.83, front: 114.1, headlightPixel: [685, 110], brakeLight: [-169, -65] },
 };
 
 const NIGHT_RIM_COLORS = ['#535860', '#2c3037', '#171b20'];
@@ -119,7 +120,10 @@ class CarRenderer {
     for (const [engine, sprite] of Object.entries(CAR_SPRITES)) {
       const image = new Image();
       image.addEventListener('load', () => {
-        this.sprites.set(CAR_DESIGNS[engine], { ...sprite, image });
+        const scale = sprite.width / image.naturalWidth;
+        const [x, y] = sprite.headlightPixel;
+        const headlight = [sprite.x + x * scale, sprite.y + y * scale];
+        this.sprites.set(CAR_DESIGNS[engine], { ...sprite, image, headlight });
         this.distance = undefined;
       }, { once: true });
       image.src = 'assets/cars/' + engine + '.webp';
@@ -585,7 +589,7 @@ class CarRenderer {
     ctx.moveTo(x, y - 2);
     ctx.lineTo(x + 195, y + 25);
     ctx.lineTo(x + 195, 18);
-    ctx.lineTo(x, y + 3);
+    ctx.lineTo(x, y + 1.5);
     ctx.fill();
   }
 
