@@ -113,6 +113,7 @@ class CarRenderer {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.bodies = new WeakMap();
+    this.sceneBlend = document.createElement('canvas');
     this.timeOfDay = 'sunset';
     this.weather = 'clear';
     this.landscapes = new Map();
@@ -173,6 +174,9 @@ class CarRenderer {
     const travel = distance * unitsPerMeter;
     this.drawLandscape(designWidth, designHeight, roadY, distance, travel);
     this.drawRoad(designWidth, designHeight, roadY, travel, unitsPerMeter);
+    this.drawLighting(designWidth, designHeight, roadY);
+    const weatherTime = performance.now() / 1000 * playbackRate;
+    this.drawPrecipitation(designWidth, designHeight, weatherTime, false);
 
     ctx.save();
     ctx.translate(designWidth / 2, roadY);
@@ -184,7 +188,7 @@ class CarRenderer {
       }
     }
     ctx.restore();
-    this.drawAtmosphere(designWidth, designHeight, roadY);
+    this.drawPrecipitation(designWidth, designHeight, weatherTime, true);
   }
 
   skyLayer(width, height, roadY) {
@@ -251,10 +255,11 @@ class CarRenderer {
       const [next, , nextPhase] = SCENIC_ROUTE[(index + 1) % SCENIC_ROUTE.length];
       const nextImage = this.landscapes.get(next);
       const remaining = length - position;
-      if (remaining < 85 && nextImage.naturalWidth) {
-        ctx.globalAlpha = 1 - remaining / 85;
-        this.drawPanorama(nextImage, width, roadY - 9, 0, nextPhase);
-        ctx.globalAlpha = 1;
+      const transitionLength = 120;
+      if (remaining < transitionLength && nextImage.naturalWidth) {
+        const progress = 1 - remaining / transitionLength;
+        const eased = progress * progress * (3 - 2 * progress);
+        this.blendPanorama(nextImage, width, roadY - 9, -remaining * 5, nextPhase, eased);
       }
     } else {
       ctx.drawImage(this.skyLayer(width, height, roadY), 0, 0, width, height);
@@ -273,10 +278,35 @@ class CarRenderer {
     }
   }
 
-  drawPanorama(image, width, height, travel, phase) {
-    const { ctx } = this;
+  blendPanorama(image, width, height, travel, phase, progress) {
+    const layer = this.sceneBlend;
+    const pixelWidth = Math.ceil(width);
+    const pixelHeight = Math.ceil(height);
+    if (layer.width !== pixelWidth) layer.width = pixelWidth;
+    if (layer.height !== pixelHeight) layer.height = pixelHeight;
+    const ctx = layer.getContext('2d');
+    ctx.clearRect(0, 0, pixelWidth, pixelHeight);
+    ctx.save();
+    ctx.scale(pixelWidth / width, pixelHeight / height);
+    this.drawPanorama(image, width, height, travel, phase, ctx);
+    ctx.restore();
+    // Blend only a narrow strip to avoid double images across the whole landscape.
+    const feather = pixelWidth * 0.22;
+    const edge = pixelWidth + feather - progress * (pixelWidth + 2 * feather);
+    const mask = ctx.createLinearGradient(edge - feather, 0, edge + feather, 0);
+    mask.addColorStop(0, '#0000');
+    mask.addColorStop(1, '#000');
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = mask;
+    ctx.fillRect(0, 0, pixelWidth, pixelHeight);
+    ctx.globalCompositeOperation = 'source-over';
+    this.ctx.drawImage(layer, 0, 0, width, height);
+  }
+
+  drawPanorama(image, width, height, travel, phase, ctx = this.ctx) {
     const tileWidth = Math.max(width, height * image.naturalWidth / image.naturalHeight);
-    const offset = (travel + tileWidth * phase) % (tileWidth * 2);
+    const period = tileWidth * 2;
+    const offset = ((travel + tileWidth * phase) % period + period) % period;
     for (let tile = 0, x = -offset; x < width; tile++, x += tileWidth) {
       if (x + tileWidth <= 0) continue;
       ctx.save();
@@ -287,42 +317,67 @@ class CarRenderer {
     }
   }
 
-  drawAtmosphere(width, height, roadY) {
+  drawLighting(width, height, roadY) {
     const { ctx } = this;
-    if (this.timeOfDay !== 'sunset') {
-      ctx.fillStyle = this.timeOfDay === 'night' ? '#071226a8' : '#d8edff20';
-      ctx.fillRect(0, 0, width, height);
+    const night = this.timeOfDay === 'night';
+    const day = this.timeOfDay === 'day';
+    const sky = ctx.createLinearGradient(0, 0, 0, roadY);
+    sky.addColorStop(0, night ? '#14234091' : day ? '#ecf7ff30' : '#fff2d42b');
+    sky.addColorStop(1, night ? '#21395865' : day ? '#e2f2ff1a' : '#ffe8bf12');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, width, roadY - 9);
+
+    if (night) {
+      ctx.fillStyle = '#14243b50';
+      ctx.fillRect(0, roadY - 9, width, height - roadY + 9);
     }
     if (this.weather === 'clear') return;
     const snow = this.weather === 'snow';
-    ctx.fillStyle = snow ? '#c9dce04d' : '#2c4e6b3d';
-    ctx.fillRect(0, 0, width, height);
-    if (snow) {
-      ctx.fillStyle = '#e1e9eb98';
-      ctx.fillRect(0, roadY - 9, width, 6);
-      ctx.fillRect(0, roadY + 53, width, 10);
-    }
+    const haze = ctx.createLinearGradient(0, roadY * 0.4, 0, roadY);
+    haze.addColorStop(0, '#dbe5ec00');
+    haze.addColorStop(1, snow ? '#e6eff570' : '#afc6d633');
+    ctx.fillStyle = haze;
+    ctx.fillRect(0, 0, width, roadY - 9);
 
-    const time = performance.now() / 1000;
+    const road = ctx.createLinearGradient(0, roadY - 10, 0, roadY + 66);
+    road.addColorStop(0, snow ? '#e5edf5bb' : '#98b4c45c');
+    road.addColorStop(0.42, snow ? '#a6bac530' : '#536e7b38');
+    road.addColorStop(1, snow ? '#e4edf27d' : '#16293574');
+    ctx.fillStyle = road;
+    ctx.fillRect(0, roadY - 10, width, height - roadY + 10);
+  }
+
+  drawPrecipitation(width, height, time, near) {
+    if (this.weather === 'clear') return;
+    const { ctx } = this;
+    const snow = this.weather === 'snow';
+    const margin = 20;
+    const count = near ? 28 : 65;
     ctx.beginPath();
-    for (let i = 0; i < 92; i++) {
-      const speed = snow ? 20 + i % 19 : 250 + i % 80;
-      const x = ((i * 137.3 + time * (snow ? 14 : 53)) % width);
-      const y = (i * 83.9 + time * speed) % height;
+    for (let i = 0; i < count; i++) {
+      const seed = i + (near ? 89 : 0);
+      const wind = snow ? (near ? 19 : 10) : -(near ? 63 : 33);
+      const fall = snow ? (near ? 30 : 15) + seed % 9 : (near ? 380 : 236) + seed % 67;
+      const span = width + margin * 2;
+      const drift = snow ? Math.sin(time * 0.9 + seed * 2) * (near ? 10 : 5) : 0;
+      const x = ((seed * 137.3 + time * wind) % span + span) % span - margin + drift;
+      const y = (seed * 83.9 + time * fall) % (height + margin * 2) - margin;
       if (snow) {
-        const radius = 0.8 + i % 4 * 0.35;
+        const radius = (near ? 1.45 : 0.65) + seed % 4 * 0.23;
         ctx.moveTo(x + radius, y);
         ctx.arc(x, y, radius, 0, TAU);
       } else {
+        const length = (near ? 12 : 6) + seed % 6;
         ctx.moveTo(x, y);
-        ctx.lineTo(x + 3, y + 12);
+        ctx.lineTo(x - length * 0.17, y + length);
       }
     }
     if (snow) {
-      ctx.fillStyle = '#f4f9fbd4';
+      ctx.fillStyle = near ? '#fffaf0d9' : '#eff6f685';
       ctx.fill();
     } else {
-      ctx.strokeStyle = '#d2e8ef9c';
+      ctx.lineWidth = near ? 1.2 : 0.7;
+      ctx.strokeStyle = near ? '#d8e8ee92' : '#d8e8ee55';
       ctx.stroke();
     }
   }
