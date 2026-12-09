@@ -1,15 +1,18 @@
 const WEATHER_SURFACES = PHYSICS_CONFIG.traction.weather;
 
-// Headlight centers are measured in pixels on the original body sprites.
+// Headlight beam origins and lens outlines use the original body sprite pixels.
 const CAR_SPRITES = {
-  inline3: { x: -150, y: -139.17, width: 300, wheel: 27.2, rear: -106.52, front: 92.23, headlightPixel: [551, 146], brakeLight: [-136, -76] },
-  inline4: { x: -162.5, y: -109.47, width: 325, wheel: 24.89, rear: -97.95, front: 97.79, headlightPixel: [613, 115], brakeLight: [-148, -65] },
-  flat4: { x: -156, y: -109.02, width: 312, wheel: 24.74, rear: -105.51, front: 90.41, headlightPixel: [574, 120], brakeLight: [-138, -67] },
-  inline5: { x: -173.5, y: -109.61, width: 347, wheel: 25.38, rear: -97.49, front: 114.44, headlightPixel: [653, 108], brakeLight: [-161, -64] },
-  v6: { x: -175, y: -103.03, width: 350, wheel: 25.59, rear: -102.61, front: 104.39, headlightPixel: [660, 91], brakeLight: [-155, -59] },
-  inline6: { x: -175, y: -105.09, width: 350, wheel: 28.18, rear: -102.75, front: 113.57, headlightPixel: [665, 109], brakeLight: [-156, -62] },
-  v8: { x: -180, y: -108.81, width: 360, wheel: 28.39, rear: -101.83, front: 114.1, headlightPixel: [685, 110], brakeLight: [-169, -65] },
+  inline3: { x: -150, y: -139.17, width: 300, wheel: 27.2, rear: -106.52, front: 92.23, headlightPixel: [572, 154], headlightLens: 'M 508 127 Q 536 125 564 142 Q 575 148 579 155 Q 580 163 570 160 L 548 154 Q 525 143 508 127 Z', brakeLight: [-136, -76] },
+  inline4: { x: -162.5, y: -109.47, width: 325, wheel: 24.89, rear: -97.95, front: 97.79, headlightPixel: [627, 116], headlightLens: 'M 574 103 Q 595 102 622 108 Q 630 110 632 119 Q 614 125 592 117 Q 580 112 574 103 Z', brakeLight: [-148, -65] },
+  flat4: { x: -156, y: -109.02, width: 312, wheel: 24.74, rear: -105.51, front: 90.41, headlightPixel: [588, 122], headlightLens: 'M 533 103 Q 561 101 591 115 Q 597 121 593 127 Q 578 130 555 121 Q 542 115 533 103 Z', brakeLight: [-138, -67] },
+  inline5: { x: -173.5, y: -109.61, width: 347, wheel: 25.38, rear: -97.49, front: 114.44, headlightPixel: [671, 123], headlightLens: 'M 623 112 Q 647 110 674 117 Q 678 121 674 126 Q 646 130 623 112 Z', brakeLight: [-161, -64] },
+  v6: { x: -175, y: -103.03, width: 350, wheel: 25.59, rear: -102.61, front: 104.39, headlightPixel: [676, 110], headlightLens: 'M 632 100 Q 647 95 670 100 Q 678 101 681 112 Q 669 116 644 113 Q 637 110 632 100 Z', brakeLight: [-155, -59] },
+  inline6: { x: -175, y: -105.09, width: 350, wheel: 28.18, rear: -102.75, front: 113.57, headlightPixel: [683, 109], headlightLens: 'M 633 97 Q 655 95 681 101 Q 689 102 689 109 Q 685 114 660 111 Q 644 107 633 97 Z', brakeLight: [-156, -62] },
+  v8: { x: -180, y: -108.81, width: 360, wheel: 28.39, rear: -101.83, front: 114.1, headlightPixel: [700, 109], headlightLens: 'M 666 102 L 671 103 Q 673 107 679 107 L 705 108 L 702 111 L 679 110 Q 671 110 666 102 Z', brakeLight: [-169, -65] },
 };
+
+// Bounds relative to the headlight, with room for the feathered beam and road spill.
+const HEADLIGHT_LAYER = { left: -12, top: -100, width: 280, height: 132 };
 
 const NIGHT_RIM_COLORS = ['#535860', '#2c3037', '#171b20'];
 const NIGHT_GOLD_RIM_COLORS = ['#817355', '#5c4c32', '#3b2c23'];
@@ -123,7 +126,9 @@ class CarRenderer {
         const scale = sprite.width / image.naturalWidth;
         const [x, y] = sprite.headlightPixel;
         const headlight = [sprite.x + x * scale, sprite.y + y * scale];
-        this.sprites.set(CAR_DESIGNS[engine], { ...sprite, image, headlight });
+        this.sprites.set(CAR_DESIGNS[engine], {
+          ...sprite, image, headlight, lens: new Path2D(sprite.headlightLens),
+        });
         this.distance = undefined;
       }, { once: true });
       image.src = 'assets/cars/' + engine + '.webp';
@@ -179,10 +184,14 @@ class CarRenderer {
     ctx.translate(designWidth / 2, roadY);
     const night = this.timeOfDay === 'night';
     const lights = night && sprite ? this.nightLightLayers(sprite) : null;
-    if (lights) ctx.drawImage(lights.beam, sprite.headlight[0], -100, 195, 120);
     this.drawWheelSpray(geometry, gearbox.speed, weatherTime);
     this.drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder, night);
-    if (lights) ctx.drawImage(braking ? lights.brake : lights.lamps, -200, -110, 400, 110);
+    if (lights) {
+      const { left, top, width, height } = HEADLIGHT_LAYER;
+      // The bumper used to hide the beam's origin when it was drawn behind the car.
+      ctx.drawImage(lights.beam, sprite.headlight[0] + left, top, width, height);
+      ctx.drawImage(braking ? lights.brake : lights.lamps, -200, -110, 400, 110);
+    }
     if (smokeClock !== null) {
       for (const axle of ['rear', 'front']) {
         this.drawSmoke(geometry[axle] + 4, gearbox[axle].right.smoke, smokeClock, distance, unitsPerMeter, -8);
@@ -545,10 +554,11 @@ class CarRenderer {
     const cached = this.nightEffects.get(sprite);
     if (cached) return cached;
     const beam = document.createElement('canvas');
-    beam.width = 390;
-    beam.height = 240;
+    const { left, top, width, height } = HEADLIGHT_LAYER;
+    beam.width = width * 2;
+    beam.height = height * 2;
     const beamContext = beam.getContext('2d');
-    beamContext.setTransform(2, 0, 0, 2, -sprite.headlight[0] * 2, 200);
+    beamContext.setTransform(2, 0, 0, 2, -2 * (sprite.headlight[0] + left), -2 * top);
     this.drawHeadlightBeam(sprite, beamContext);
 
     const lampLayer = braking => {
@@ -580,35 +590,73 @@ class CarRenderer {
 
   drawHeadlightBeam(sprite, ctx) {
     const [x, y] = sprite.headlight;
-    const beam = ctx.createLinearGradient(x, 0, x + 195, 0);
-    beam.addColorStop(0, '#ffefbe5c');
-    beam.addColorStop(0.4, '#ffefbe26');
-    beam.addColorStop(1, '#ffefbe00');
+    // Most of the light lands on the road, with only a faint beam visible in the air.
+    ctx.save();
+    ctx.translate(x + 146, 10);
+    ctx.scale(108, 16);
+    const spill = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    spill.addColorStop(0, '#fff0c84d');
+    spill.addColorStop(0.37, '#fff0c830');
+    spill.addColorStop(1, '#fff0c800');
+    ctx.fillStyle = spill;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+
+    const beam = ctx.createLinearGradient(x, 0, x + 220, 0);
+    beam.addColorStop(0, '#fff4db73');
+    beam.addColorStop(0.10, '#fff0d149');
+    beam.addColorStop(0.42, '#fff0c82e');
+    beam.addColorStop(1, '#fff0c800');
+    ctx.save();
+    // Blur once on the cached layer to soften the upper cutoff and lower edge.
+    ctx.filter = 'blur(5px)';
     ctx.fillStyle = beam;
     ctx.beginPath();
-    ctx.moveTo(x, y - 2);
-    ctx.lineTo(x + 195, y + 25);
-    ctx.lineTo(x + 195, 18);
-    ctx.lineTo(x, y + 1.5);
+    ctx.moveTo(x - 1, y - 1.5);
+    ctx.quadraticCurveTo(x + 75, y + 9, x + 220, -6);
+    ctx.lineTo(x + 220, 18);
+    ctx.quadraticCurveTo(x + 77, y + 21, x - 1, y + 2.5);
+    ctx.closePath();
     ctx.fill();
+    ctx.restore();
+
+    const bloom = ctx.createRadialGradient(x, y, 0, x, y, 10);
+    bloom.addColorStop(0, '#fff5e2a6');
+    bloom.addColorStop(0.35, '#fff5e24d');
+    bloom.addColorStop(1, '#fff5e200');
+    ctx.fillStyle = bloom;
+    ctx.fillRect(x - 10, y - 10, 20, 20);
   }
 
   drawNightLamps(sprite, braking, ctx) {
-    const lamps = [
-      [sprite.headlight, '#fff2cc', '#fff4cda8', 12],
-      [sprite.brakeLight, braking ? '#ffae98' : '#f46659', braking ? '#ff473ecc' : '#ff473e70', braking ? 14 : 9],
-    ];
-    for (const [[x, y], core, halo, size] of lamps) {
-      const glow = ctx.createRadialGradient(x, y, 0, x, y, size);
-      glow.addColorStop(0, halo);
-      glow.addColorStop(1, '#0000');
-      ctx.fillStyle = glow;
-      ctx.fillRect(x - size, y - size, size * 2, size * 2);
-      ctx.fillStyle = core;
-      ctx.beginPath();
-      ctx.ellipse(x, y, 4, 1.5, 0.08, 0, TAU);
-      ctx.fill();
-    }
+    // Relight the lens artwork itself. Clipping keeps bright pixels off the hood.
+    ctx.save();
+    ctx.translate(sprite.x, sprite.y);
+    const scale = sprite.width / sprite.image.naturalWidth;
+    ctx.scale(scale, scale);
+    ctx.clip(sprite.lens);
+    ctx.drawImage(sprite.image, 0, 0);
+    const [headX, headY] = sprite.headlightPixel;
+    const lensLight = ctx.createRadialGradient(headX, headY, 0, headX, headY, 34);
+    lensLight.addColorStop(0, '#fffdf4f5');
+    lensLight.addColorStop(0.24, '#fff9e9cc');
+    lensLight.addColorStop(0.62, '#fff4db55');
+    lensLight.addColorStop(1, '#fff4db00');
+    ctx.fillStyle = lensLight;
+    ctx.fill(sprite.lens);
+    ctx.restore();
+
+    const [x, y] = sprite.brakeLight;
+    const size = braking ? 14 : 9;
+    const glow = ctx.createRadialGradient(x, y, 0, x, y, size);
+    glow.addColorStop(0, braking ? '#ff473ecc' : '#ff473e70');
+    glow.addColorStop(1, '#0000');
+    ctx.fillStyle = glow;
+    ctx.fillRect(x - size, y - size, size * 2, size * 2);
+    ctx.fillStyle = braking ? '#ffae98' : '#f46659';
+    ctx.beginPath();
+    ctx.ellipse(x, y, 4, 1.5, 0.08, 0, TAU);
+    ctx.fill();
   }
 
   drawCar(distance, gearbox, design, sprite, braking, playbackRate, frameRemainder, night) {
