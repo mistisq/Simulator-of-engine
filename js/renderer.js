@@ -3,6 +3,9 @@ const CRANK_RADIUS = 25;
 const ROD_LENGTH = 75;
 
 class EngineRenderer {
+  showLabels = false;
+  showFlow = false;
+
   constructor(canvas) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
@@ -56,6 +59,7 @@ class EngineRenderer {
     const active = engine.state === 'running';
     const unchanged = this.lastEngine === engine && this.lastAngle === angle &&
       this.lastActive === active && this.lastSlowMotion === slowMotion && this.lastPair === pair &&
+      this.lastLabels === this.showLabels && this.lastFlow === this.showFlow &&
       this.lastWidth === width && this.lastHeight === height &&
       canvas.width === pixelWidth && canvas.height === pixelHeight;
     if (unchanged) return;
@@ -65,6 +69,8 @@ class EngineRenderer {
     this.lastActive = active;
     this.lastSlowMotion = slowMotion;
     this.lastPair = pair;
+    this.lastLabels = this.showLabels;
+    this.lastFlow = this.showFlow;
     this.lastWidth = width;
     this.lastHeight = height;
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
@@ -276,6 +282,31 @@ class EngineRenderer {
     ctx.fillRect(-28, -120, 56, pistonY + 110);
     ctx.globalAlpha = 1;
 
+    // Cast ribs and polished liner edges frame the moving parts.
+    for (const side of [-1, 1]) {
+      ctx.fillStyle = '#39343a';
+      ctx.fillRect(side * 34 - 3, -112, 6, 80);
+      ctx.fillStyle = '#afa19a';
+      for (let y = -109; y <= -39; y += 14) {
+        ctx.fillRect(side * 35 - 3, y, 6, 1.2);
+      }
+    }
+    if (this.showFlow && active && (stroke === 1 || stroke === 2)) {
+      const x = stroke === 1 ? 17 : -17;
+      const drift = (phase % Math.PI) / Math.PI;
+      ctx.fillStyle = color;
+      for (let i = 0; i < 5; i++) {
+        const progress = (drift + i / 5) % 1;
+        const travel = stroke === 1 ? 1 - progress : progress;
+        const y = -114 + travel * Math.max(0, pistonY + 102);
+        ctx.globalAlpha = 0.25 + Math.sin(progress * Math.PI) * 0.65;
+        ctx.beginPath();
+        ctx.arc(x + Math.sin(i * 2.4) * travel * 11, y, 1.4 + travel, 0, TAU);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
+
     ctx.lineWidth = 11;
     ctx.strokeStyle = '#aeb4b4';
     ctx.beginPath();
@@ -306,6 +337,20 @@ class EngineRenderer {
       ctx.fillStyle = this.strokeColors[valve];
       ctx.fillRect(x - 1, -123, 2, 5 + lift);
       ctx.fillRect(x - 5, -118 + lift, 10, 2);
+    }
+
+    // Recessed spark-plug tip between the valves.
+    ctx.fillStyle = '#d6d2c5';
+    ctx.fillRect(-2, -124, 4, 7);
+    ctx.fillStyle = '#978475';
+    ctx.fillRect(-1, -117, 3, 2);
+    if (this.showLabels) {
+      ctx.font = '600 9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#e7d7c3';
+      ctx.fillText('Spark plug', 0, -106);
+      ctx.fillText('Piston', 0, pistonY + 8);
+      ctx.fillText('Crank', 0, 20);
     }
 
     ctx.font = '700 14px ui-monospace, monospace';

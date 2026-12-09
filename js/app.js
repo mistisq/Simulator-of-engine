@@ -13,6 +13,10 @@
   const yawRate = byId('yaw-rate');
   const engineHeading = byId('engine-heading');
   const slowButton = byId('slow-motion');
+  const cutawayOptions = [
+    [byId('part-labels'), 'showLabels'],
+    [byId('show-flow'), 'showFlow'],
+  ];
   const throttle = byId('throttle');
   const brake = byId('brake');
   const carCanvas = byId('car-view');
@@ -223,6 +227,7 @@
     carView = !carView;
     viewToggle.setAttribute('aria-pressed', String(carView));
     carCanvas.hidden = !carView;
+    for (const [button] of cutawayOptions) button.hidden = carView;
     canvas.hidden = carView;
     byId('stroke-legend').hidden = carView;
     byId('firing-details').hidden = carView;
@@ -230,6 +235,12 @@
   });
 
   configuration.addEventListener('change', selectEngine);
+  for (const [button, option] of cutawayOptions) {
+    button.addEventListener('click', () => {
+      renderer[option] = !renderer[option];
+      button.setAttribute('aria-pressed', String(renderer[option]));
+    });
+  }
   slowButton.addEventListener('click', () => {
     slowMotion = !slowMotion;
     slowButton.setAttribute('aria-pressed', String(slowMotion));

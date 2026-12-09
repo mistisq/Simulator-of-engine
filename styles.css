@@ -274,3 +274,5 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 .select-menu button { text-align: left; overflow-wrap: anywhere; }
 .select-menu button:hover { border-color: #92747a; }
 .select-menu button[aria-pressed="true"] { background: #4a3729; border-color: var(--accent); color: var(--accent); }
+
+.cutaway-footer .button[hidden] { display: none; }
