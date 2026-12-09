@@ -276,3 +276,5 @@ footer { margin-top: 14px; color: var(--muted); font-size: .77rem; }
 .select-menu button[aria-pressed="true"] { background: #4a3729; border-color: var(--accent); color: var(--accent); }
 
 .cutaway-footer .button[hidden] { display: none; }
+
+.dashboard footer a { color: var(--accent); }
