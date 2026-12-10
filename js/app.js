@@ -350,7 +350,7 @@
   sound.addEventListener('click', async () => {
     sound.disabled = true;
     try {
-      await audio.toggle(configuration.value);
+      await audio.toggle(engine, configuration.value);
       sound.setAttribute('aria-pressed', String(audio.enabled));
       soundLabel.textContent = audio.enabled ? 'Sound on' : 'Sound off';
     } catch {
