@@ -1,125 +1,93 @@
-const STARTUP_CROSSFADE = 0.18;
+// Each voice models exhaust body, upper resonance, pipe length, and starter pitch.
+const ENGINE_VOICES = {
+  inline3: { body: 118, edge: 490, tail: 0.013, pipe: 0.0018, starter: 540, roughness: 0.16 },
+  inline4: { body: 135, edge: 610, tail: 0.012, pipe: 0.0026, starter: 480, roughness: 0.085 },
+  flat4:   { body: 98,  edge: 430, tail: 0.016, pipe: 0.0052, starter: 390, roughness: 0.13 },
+  inline5: { body: 110, edge: 570, tail: 0.015, pipe: 0.0036, starter: 435, roughness: 0.12 },
+  inline6: { body: 105, edge: 395, tail: 0.017, pipe: 0.0022, starter: 365, roughness: 0.045 },
+  v6:      { body: 125, edge: 510, tail: 0.014, pipe: 0.0030, starter: 410, roughness: 0.075 },
+  v8:      { body: 76,  edge: 355, tail: 0.021, pipe: 0.0048, starter: 300, roughness: 0.16 },
+};
 
 class EngineAudio {
   enabled = false;
-  recordings = new Map();
 
-  async toggle(car) {
+  async toggle(engine, car) {
     if (this.enabled) {
       this.enabled = false;
       this.silence();
       return;
     }
-    if (!this.context) this.create();
-    await this.context.resume();
+    if (!this.context) await this.create(engine, car);
+    else await this.context.resume();
     if (this.context.state !== 'running') throw new Error('Audio context did not start');
-    await this.load(car);
     this.enabled = true;
   }
 
-  create() {
+  async create(engine, car) {
     const Audio = window.AudioContext || window.webkitAudioContext;
-    if (!Audio) throw new Error('Web Audio is unavailable');
-    this.context = new Audio();
-    this.tone = this.context.createBiquadFilter();
-    this.tone.type = 'lowpass';
-    this.tone.Q.value = 0.3;
-    this.volume = this.context.createGain();
-    this.volume.gain.value = 0;
-    this.tone.connect(this.volume).connect(this.context.destination);
-  }
-
-  load(car) {
-    if (!this.recordings.has(car)) {
-      const files = ['start', 'run'].map(async part => {
-        const response = await fetch('assets/audio/' + car + '-' + part + '.mp3');
-        if (!response.ok) throw new Error('Engine recording unavailable');
-        return this.context.decodeAudioData(await response.arrayBuffer());
+    if (!Audio || !window.AudioWorkletNode) throw new Error('Web Audio is unavailable');
+    const context = new Audio();
+    try {
+      await Promise.all([
+        context.resume(),
+        context.audioWorklet.addModule('js/engine-sound-processor.js'),
+      ]);
+      this.voice = new AudioWorkletNode(context, 'engine-sound', {
+        numberOfInputs: 0, outputChannelCount: [2],
+        processorOptions: { voice: this.engineVoice(engine, car) },
       });
-      const recording = { ready: null, buffers: null };
-      recording.ready = Promise.all(files).then(buffers => {
-        recording.buffers = buffers;
-        return buffers;
-      }).catch(error => {
-        this.recordings.delete(car);
-        throw error;
-      });
-      this.recordings.set(car, recording);
+      this.rpm = this.voice.parameters.get('rpm');
+      this.load = this.voice.parameters.get('load');
+      this.fuel = this.voice.parameters.get('fuel');
+      this.starter = this.voice.parameters.get('starter');
+      this.volume = context.createGain();
+      this.volume.gain.value = 0;
+      const speaker = context.createBiquadFilter();
+      speaker.type = 'highpass';
+      speaker.frequency.value = 52;
+      const limiter = context.createDynamicsCompressor();
+      limiter.threshold.value = -15;
+      limiter.ratio.value = 4;
+      this.voice.connect(speaker).connect(this.volume).connect(limiter).connect(context.destination);
+      this.context = context;
+      this.car = car;
+    } catch (error) {
+      await context.close();
+      throw error;
     }
-    return this.recordings.get(car).ready;
   }
 
   silence() {
     if (!this.context) return;
     const now = this.context.currentTime;
     this.volume.gain.setTargetAtTime(0, now, 0.018);
-    this.source?.stop(now + 0.06);
-    this.outgoing?.stop(now + 0.06);
-    this.outgoing = null;
-    this.source = null;
-    this.part = null;
+    this.starter.setTargetAtTime(0, now, 0.02);
+    this.fuel.setTargetAtTime(0, now, 0.02);
+    this.lastUpdate = undefined;
   }
 
-  play(buffer, part, when, fadeIn = 0.025) {
-    const source = this.context.createBufferSource();
-    source.buffer = buffer;
-    source.loop = part === 'run';
-    const envelope = this.context.createGain();
-    envelope.gain.setValueAtTime(0, when);
-    envelope.gain.linearRampToValueAtTime(1, when + fadeIn);
-    source.connect(envelope).connect(this.tone);
-    source.addEventListener('ended', () => {
-      source.disconnect();
-      envelope.disconnect();
-      if (this.outgoing === source) this.outgoing = null;
-    }, { once: true });
-    source.start(when);
-    this.source = source;
-    this.envelope = envelope.gain;
-    this.sourceStartedAt = when;
-    this.part = part;
+  engineVoice(engine, car) {
+    const { firingOrder, banks, idle } = engine.config;
+    return { ...ENGINE_VOICES[car], firingOrder, banks, idle };
   }
 
   update(engine, car) {
     if (!this.enabled || document.hidden) return;
+    const now = this.context.currentTime;
     if (this.car !== car) {
-      this.silence();
       this.car = car;
-      this.load(car).catch(() => {});
-    }
-
-    const running = engine.state === 'running';
-    if (!running && engine.state !== 'starting') {
-      if (this.source) this.silence();
+      this.voice.port.postMessage(this.engineVoice(engine, car));
+    } else if (now - (this.lastUpdate ?? -Infinity) < 0.025) {
       return;
     }
-    const buffers = this.recordings.get(car)?.buffers;
-    if (!buffers) return;
-
-    const now = this.context.currentTime;
-    if (!this.source && !running) this.play(buffers[0], 'start', now);
-    if (running && this.part !== 'run') {
-      if (this.part === 'start') {
-        const end = this.sourceStartedAt + buffers[0].duration;
-        const when = Math.max(now, end - STARTUP_CROSSFADE);
-        const overlap = Math.max(0, end - when);
-        if (overlap) {
-          this.outgoing = this.source;
-          this.envelope.setValueAtTime(1, when);
-          this.envelope.linearRampToValueAtTime(0, end);
-        }
-        this.play(buffers[1], 'run', when, overlap || 0.025);
-      } else {
-        this.play(buffers[1], 'run', now);
-      }
-    }
-    // Change the playback of the recording with speed and load.
-    if (this.part === 'run') {
-      const ratio = clamp((engine.rpm / engine.config.idle) ** 0.69, 0.62, 4.5);
-      this.source.playbackRate.setTargetAtTime(ratio, now, 0.035);
-    }
-    this.tone.frequency.setTargetAtTime(900 + engine.rpm * 0.16 + engine.combustion * 2400, now, 0.06);
-    this.volume.gain.setTargetAtTime(this.part === 'start' || now < this.sourceStartedAt
-      ? 0.48 : 0.25 + 0.35 * Math.sqrt(engine.combustion), now, 0.04);
+    this.lastUpdate = now;
+    const cranking = engine.state === 'starting';
+    const running = engine.state === 'running';
+    this.rpm.setTargetAtTime(cranking ? Math.max(120, engine.rpm) : engine.rpm, now, 0.025);
+    this.load.setTargetAtTime(running ? engine.combustion : 0, now, 0.044);
+    this.fuel.setTargetAtTime(running && !engine.limiting ? 1 : 0, now, 0.012);
+    this.starter.setTargetAtTime(Number(cranking), now, 0.025);
+    this.volume.gain.setTargetAtTime(cranking || running ? 0.8 : 0, now, 0.035);
   }
 }

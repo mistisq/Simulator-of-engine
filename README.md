@@ -8,7 +8,7 @@ For local playback with audio, run `python3 -m http.server 8000` and open `http:
 
 1. Choose an engine and select **Start engine**. In **N** (neutral), the engine revs freely. Select **1** and raise the throttle to move, then upshift as speed increases. Gearboxes range from five to eight speeds, depending on the engine. They each have their own gear ratios, final drive, and shift timing. The clutch engages automatically after each shift by default. It waits to engage a lower gear if road speed would push the engine past its rev limit.
 2. Use **Brake** to slow the car at the wheels, including in neutral or with the ignition off. Braking takes priority over throttle.
-3. Select **Sound off** to enable recorded engine audio. Sound starts muted.
+3. Select **Sound off** to enable engine audio. Sound starts muted.
 4. Select **Car view** to switch between the engine cutaway and a side view of the moving car. Both views share the same controls. Each engine has its own illustrated car profile with animated wheels. The car moves with road speed, so revving in neutral leaves it stationary. A full-throttle launch can spin the driven tires when engine torque exceeds available grip. Smoke builds on the slipping axle only after its tires heat up.
 5. Select **Slow motion** to run the simulation at 1/20 speed and see the stroke name above each cylinder in the cutaway. Browsers set to prefer reduced motion start in slow motion.
 
@@ -24,7 +24,7 @@ Changing engines stops the car, returns the gearbox to neutral, and resets the c
 | 60° V6 | 1–2–3–4–5–6 | 6,800 |
 | 90° cross-plane V8 | 1–8–7–2–6–5–4–3 | 6,500 |
 
-Choose a cylinder pair in the Flat-4, V6, or V8 front cutaway to inspect its pistons and crankpins. The boxer uses opposing cylinders, the 60° V6 uses split crankpins, and the 90° cross-plane V8 uses four shared throws a quarter turn apart. Each car has its own recorded startup clip and running loop. Playback pitch and tone follow simulated RPM and load.
+Choose a cylinder pair in the Flat-4, V6, or V8 front cutaway to inspect its pistons and crankpins. The boxer uses opposing cylinders, the 60° V6 uses split crankpins, and the 90° cross-plane V8 uses four shared throws a quarter turn apart. The audio follows engine speed, load, and firing order. Each engine has its own starter and exhaust tone.
 
 Open **Engine tuning** to try Stock, Sport naturally aspirated, Turbocharged, or Supercharged. Adjust induction, target boost, or throttle response to make a custom tune. Turbo boost builds with RPM and throttle. Supercharger boost responds more quickly and uses some crankshaft power. These settings are simulation estimates.
 
@@ -65,20 +65,19 @@ An open differential sends equal torque to both wheels on an axle. A limited-sli
 - `js/gearbox.js` models gear ratios, clutch engagement, wheel braking, and road speed.
 - `js/renderer.js` draws the cutaway and stroke indicators.
 - `js/car-renderer.js` draws the car, road, wheels, and brake lights.
-- `js/audio.js` plays the recorded startup and running sounds.
+- `js/audio.js` connects the simulation to the Web Audio renderer in `js/engine-sound-processor.js`.
 - `js/app.js` connects the controls, telemetry, and simulation loop.
 
+## Engine sound references
 
-## Engine recording credits
+The simulator generates its audio in real time. The recordings below informed the starter sound, exhaust cadence, and tone during revs.
 
-The bundled MP3s are excerpts of real recordings. They were trimmed, filtered, level-matched, and encoded for the browser. Running clips were crossfaded at the loop join. The Flat-4, Inline-5, and V6 use substitute real ignition clips. Audio loads from the same site as the game.
-
-| Car | Recordings | License |
-| --- | --- | --- |
-| Inline-3 | [Starting car engine (Volkswagen three-cylinder)](https://freesound.org/people/rodrigocswm/sounds/584878/) by rodrigocswm | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Inline-4 | [Chevrolet Lacetti 1.4 start and stop](https://freesound.org/people/AlexanderChe/sounds/362944/) by AlexanderChe | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| Flat-4 | [Parked car ignition](https://freesound.org/people/Khensi/sounds/708649/) by Khensi and [1961 Volkswagen Beetle flat-four idle](https://freesound.org/people/klankbeeld/sounds/544344/) by klankbeeld | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), respectively |
-| Inline-5 | [Volvo V50 ignition](https://freesound.org/people/Guran89/sounds/459367/) by Guran89 and [Volvo 850 T5 engine](https://commons.wikimedia.org/wiki/File:5_cylinder_engine_sound.ogg) by Jonas Tittmann | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) and [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), respectively |
-| Inline-6 | [Inline Six.wav](https://freesound.org/people/dudebrobrodude/sounds/466715/) by dudebrobrodude. The Jeep recording begins just after ignition and supplies both the startup sound and the running loop. | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) |
-| V6 | [Car engine ignition](https://freesound.org/people/Dan_AudioFile/sounds/592406/) by Dan_AudioFile and [Nissan VQ35HR engine](https://commons.wikimedia.org/wiki/File:NISSAN_VQ35HR_engine.ogg) by TTTNIS | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and public domain, respectively |
-| V8 | [Dodge RAM 1500 V8 starting and idling](https://freesound.org/people/sketchy.dog/sounds/760153/) by sketchy.dog | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Engine | Reference |
+| --- | --- |
+| Inline-3 | [Volkswagen three-cylinder start](https://freesound.org/people/rodrigocswm/sounds/584878/) |
+| Inline-4 | [Chevrolet Lacetti 1.4 engine](https://freesound.org/people/AlexanderChe/sounds/362944/) |
+| Flat-4 | [Volkswagen Beetle flat-four idle](https://freesound.org/people/klankbeeld/sounds/544344/) |
+| Inline-5 | [Volvo 850 T5 engine](https://commons.wikimedia.org/wiki/File:5_cylinder_engine_sound.ogg) |
+| Inline-6 | [Nissan Skyline GT-R R34 engine and exhaust video audio](https://commons.wikimedia.org/wiki/File:Nissan_Skyline_GT-R_R34_-_engine_and_exhaust_sound_(YouTube_GWgYGT9IM4E).opus) |
+| V6 | [Nissan VQ35HR engine](https://commons.wikimedia.org/wiki/File:NISSAN_VQ35HR_engine.ogg) |
+| V8 | [Dodge RAM 1500 V8 starting and idling](https://freesound.org/people/sketchy.dog/sounds/760153/) |
